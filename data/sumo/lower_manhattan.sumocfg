@@ -1,0 +1,8 @@
+<configuration>
+  <input>
+    <net-file value="lower_manhattan.net.xml"/>
+    <route-files value="smoke.rou.xml"/>
+  </input>
+  <time><begin value="0"/><end value="3600"/></time>
+  <processing><time-to-teleport value="300"/></processing>
+</configuration>
