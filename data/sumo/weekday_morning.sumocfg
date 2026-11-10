@@ -1,0 +1,12 @@
+<!-- Weekday background traffic, 7:00-10:00, at 45% of the DOT-informed targets (the level the
+     current network sustains without gridlock). Open with: sumo-gui -c data/sumo/weekday_morning.sumocfg -->
+<configuration>
+    <input>
+        <net-file value="lower_manhattan.net.xml"/>
+        <route-files value="background_weekday.rou.xml"/>
+    </input>
+    <time><begin value="25200"/><end value="36000"/></time>
+    <processing><time-to-teleport value="300"/><scale value="0.45"/></processing>
+    <report><no-step-log value="true"/><no-warnings value="true"/></report>
+    <gui_only><gui-settings-file value="view.settings.xml"/><start value="true"/></gui_only>
+</configuration>
