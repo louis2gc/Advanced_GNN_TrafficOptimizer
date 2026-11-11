@@ -15,6 +15,8 @@ netconvert \
   --junctions.join --junctions.corner-detail 5 \
   --tls.guess-signals --tls.discard-simple --tls.join \
   --tls.default-type static \
+  --junctions.right-before-left.speed-threshold 0 \
+  --no-turnarounds.except-deadend \
   --osm.turn-lanes \
   --output.street-names --output.original-names \
   --edges.join \

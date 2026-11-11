@@ -1,0 +1,16 @@
+<configuration>
+    <input>
+        <net-file value="lower_manhattan.net.xml"/>
+        <route-files value="demand/local.rou.xml,demand/through.rou.xml"/>
+        <additional-files value="demand/vtypes.add.xml,demand/parking.add.xml"/>
+    </input>
+    <time><begin value="0"/><end value="86400"/></time>
+    <processing><time-to-teleport value="300"/><ignore-route-errors value="true"/></processing>
+    <routing>
+        <device.rerouting.probability value="1"/>
+        <device.rerouting.period value="120"/>
+        <device.rerouting.adaptation-steps value="18"/>
+    </routing>
+    <report><no-step-log value="true"/><no-warnings value="true"/></report>
+    <gui_only><gui-settings-file value="view.settings.xml"/></gui_only>
+</configuration>

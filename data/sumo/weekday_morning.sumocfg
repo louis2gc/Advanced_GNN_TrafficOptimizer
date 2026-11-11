@@ -1,12 +1,20 @@
-<!-- Weekday background traffic, 7:00-10:00, at 45% of the DOT-informed targets (the level the
-     current network sustains without gridlock). Open with: sumo-gui -c data/sumo/weekday_morning.sumocfg -->
+<!-- Weekday background traffic from 06:30 to 10:00 at 50% of the data-derived demand (the level the current
+     network sustains). Starts from a saved state, so cars parked overnight are already in place.
+     Open with:  sumo-gui -c data/sumo/weekday_morning.sumocfg      (full-day, 100%: background_weekday.sumocfg) -->
 <configuration>
     <input>
         <net-file value="lower_manhattan.net.xml"/>
-        <route-files value="background_weekday.rou.xml"/>
+        <route-files value="demand/local.rou.xml,demand/through.rou.xml"/>
+        <additional-files value="demand/vtypes.add.xml,demand/parking.add.xml"/>
+        <load-state value="demand/state_weekday_0630_scale0.5.xml.gz"/>
     </input>
-    <time><begin value="25200"/><end value="36000"/></time>
-    <processing><time-to-teleport value="300"/><scale value="0.45"/></processing>
+    <time><begin value="23400"/><end value="36000"/></time>
+    <processing><time-to-teleport value="300"/><ignore-route-errors value="true"/><scale value="0.5"/></processing>
+    <routing>
+        <device.rerouting.probability value="1"/>
+        <device.rerouting.period value="120"/>
+        <device.rerouting.adaptation-steps value="18"/>
+    </routing>
     <report><no-step-log value="true"/><no-warnings value="true"/></report>
-    <gui_only><gui-settings-file value="view.settings.xml"/><start value="true"/></gui_only>
+    <gui_only><gui-settings-file value="view.settings.xml"/></gui_only>
 </configuration>
