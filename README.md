@@ -26,7 +26,7 @@ python scripts/download_mta.py               # MTA congestion-zone entries + tun
 
 bash scripts/build_sumo_net.sh               # data/map.osm -> data/sumo/lower_manhattan.net.xml
 python -m sim.build_demand --day weekday     # background traffic -> data/sumo/background_weekday.sumocfg
-python sim/diagnose.py --routes data/sumo/demand/local.rou.xml data/sumo/demand/through.rou.xml \
+python tools/diagnose.py --routes data/sumo/demand/local.rou.xml data/sumo/demand/through.rou.xml \
     --additional data/sumo/demand/vtypes.add.xml data/sumo/demand/parking.add.xml --begin 0 --end 43200
 (cd data/sumo && sumo -c background_weekday.sumocfg --end 23410 --save-state.times 23400 \
     --save-state.files demand/state_weekday_0630.xml.gz)   # 06:30 snapshot for the morning view
@@ -42,15 +42,18 @@ Colours: **grey = through traffic, blue = cars that park, green = internal trips
 | Path | What it is |
 |---|---|
 | `data/map.osm` | OpenStreetMap export, bbox 40.70036–40.70986 N, 74.02099–74.00236 W |
+| `data/raw/` | downloaded DOT / MTA / TLC data (2026 TLC monthly files are git-ignored) |
+| `data/sumo/` | network, configs, hand fixes; `data/sumo/demand/` = generated demand and scenarios (git-ignored) |
 | `scripts/` | data download + network build |
-| `sim/demand/` | background-demand modules (`targets`, `parking`, `internal`, `through`, `common`) |
-| `sim/build_demand.py` | runs the whole demand pipeline |
-| `sim/diagnose.py` | runs SUMO and ranks the junctions where traffic breaks down |
-| `sim/plot_area.py` | draws part of the network (to compare with Apple/Google Maps) |
-| `sim/traci_inject_reroute.py` | check that TraCI can insert a car and change its destination mid-trip |
+| `sim/build_demand.py`, `sim/demand/` | background-demand pipeline (`targets`, `parking`, `internal`, `through`, `common`) |
 | `sim/control.py` | common TraCI episode, Webster and max-pressure runs, and metrics |
 | `sim/signals.py` | legal signal transitions and the max-pressure policy |
 | `sim/rides/` | TLC request generation, fleet dispatch, and background traffic replacement |
+| `rl/` | GNN controller: interface, SUMO adapter, fake env, model, PPO, training, evaluation (section 4b) |
+| `tests/` | `pytest` checks for `rl/` |
+| `tools/` | debugging helpers used while fixing the network: `diagnose.py` (ranks junctions where traffic breaks down), `timeline.py` (first edges to jam, per 15 min), `zoom_requests.py` / `plot_area.py` (draw parts of the network to compare with maps), `traci_inject_reroute.py` (TraCI insert + reroute check) |
+| `docs/img/` | figures used in this README |
+| `archive/` | local only (git-ignored): old diagnosis logs, zoom screenshots, notes |
 
 ### Step 2 — Signal controller baselines
 
@@ -177,7 +180,7 @@ request manifest to drive the simulation and keep the policy observation restric
   lane and puts it further along its route, so that one deadlock does not freeze the whole simulation. The
   reason is logged: *jam* (blocked by the car in front), *yield* (waited too long for a gap at a junction),
   *wrong lane* (could not change into the lane its route needs). Teleports are not real behaviour: many
-  teleports mean the network or demand is wrong somewhere, and `sim/diagnose.py` counts them per junction.
+  teleports mean the network or demand is wrong somewhere, and `tools/diagnose.py` counts them per junction.
   "Waiting to enter" counts cars that should already have departed but could not, because their entry
   road is full.
 
@@ -256,7 +259,7 @@ fixed-time plans computed by SUMO, **not** NYC DOT timing plans.
 An "OI" arrival and its later "IO" departure are **the same car**: it enters, parks in a SUMO
 `parkingArea` (off the road, occupying a space), waits, and leaves. Routes are **fixed at departure** (no
 rerouting): with rerouting on, cars detoured through side streets into the next jam and made gridlock much
-worse (see the isolation results in section 7). `sim/diagnose.py --rerouting` turns it back on for tests.
+worse (see the isolation results in section 7). `tools/diagnose.py --rerouting` turns it back on for tests.
 
 ### 4.2 The map boundary
 
@@ -519,7 +522,7 @@ data/sumo/background_weekday.sumocfg --scale S --end E --duration-log.statistics
 * **100% works until ~15:00**, then West St southbound collapses (below). The 100% morning view
   (`weekday_morning.sumocfg`, 06:30–10:00) is fine.
 * Every table further down is **history**: each is from the round it describes, on an older network or
-  demand, and is superseded by this one. `data/sumo/demand/diagnose_*.txt` has full `sim/diagnose.py` output.
+  demand, and is superseded by this one. Full `tools/diagnose.py` / `tools/timeline.py` logs from those rounds are kept locally in `archive/logs/` (not in git).
 
 ### History (newest first)
 
@@ -602,9 +605,9 @@ traffic is assumed to enter the grid inside the map. At 08h: 124 → FDR, 1,274 
 Next bottleneck (timeline at 60%): West St **northbound at Albany St**, the last signal before the map edge,
 now carrying most tunnel traffic. Its inner lane shares through traffic with a permissive left turn into Albany
 St that waits for gaps in 5 southbound lanes (most "yield" teleports of any junction). Needs imagery: zoom
-request `docs/zoom_requests/12_west_st_albany.png`.
+request `archive/zoom_requests/12_west_st_albany.png`.
 
-**Round "what still breaks at 100%" (`sim/timeline.py`: slowest busy edges per 15 min).** Fixes, in order:
+**Round "what still breaks at 100%" (`tools/timeline.py`: slowest busy edges per 15 min).** Fixes, in order:
 
 1. FDR on-ramp from South St (0 m, no acceleration lane) and the U-turn loop around the underpass portal joining
    West St NB were plain merges stuck behind yields / a joined signal (West St NB had 17 s of a 127 s cycle):
@@ -693,7 +696,7 @@ Calibration lowered daily boundary inflow from 235,598 to 169,549 and routeSampl
 the counts and ~127k of the 159k through vehicles (was 61%). The full-demand gridlock is unchanged: the
 observed tunnel traffic (2,177 veh/h) backs up from the West St junctions just north of the tunnel exit
 (lane connections inside the tunnel are fine), so the remaining problem is junction geometry / lane use, which
-needs ground truth: see `docs/zoom_requests/` (one PNG per junction with the questions to answer).
+needs ground truth: see `archive/zoom_requests/` (one PNG per junction with the questions to answer).
 
 History:
 

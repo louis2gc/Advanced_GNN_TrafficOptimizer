@@ -2,14 +2,14 @@
 
 Each PNG shows the SUMO network as it is now (colour = road class, width = lanes, labels = lane counts,
 red dots = traffic lights), a dashed circle around the area to capture, the Apple Maps satellite link and
-the questions to answer. Output: docs/zoom_requests/*.png
-Usage: python sim/zoom_requests.py
+the questions to answer. Output: archive/zoom_requests/*.png
+Usage: python tools/zoom_requests.py
 """
 import math, pathlib, sys, textwrap, sumolib, matplotlib
 matplotlib.use("Agg"); import matplotlib.pyplot as plt
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-OUT = ROOT / "docs/zoom_requests"; OUT.mkdir(parents=True, exist_ok=True)
+OUT = ROOT / "archive/zoom_requests"; OUT.mkdir(parents=True, exist_ok=True)
 net = sumolib.net.readNet(str(ROOT / "data/sumo/lower_manhattan.net.xml"), withPrograms=True)
 COL = {"motorway": "tab:purple", "motorway_link": "violet", "trunk": "tab:red", "primary": "tab:orange",
        "secondary": "gold", "tertiary": "yellowgreen", "residential": "tab:gray", "unclassified": "silver"}
@@ -81,7 +81,7 @@ def draw(ax, lat, lon, rad, labels=True):
     return cx, cy
 
 
-only = set(sys.argv[1:])  # optional: numbers to (re)draw, e.g. `python sim/zoom_requests.py 10 11`
+only = set(sys.argv[1:])  # optional: numbers to (re)draw, e.g. `python tools/zoom_requests.py 10 11`
 for name, lat, lon, rad, title, qs in REQ:
     if only and name[:2] not in only:
         continue

@@ -1,7 +1,7 @@
 """Find where a SUMO run first breaks down: for each 15-min interval, list the busiest edges that are
 slowest relative to their speed limit (speed / limit, occupancy, cars entered).
 
-Usage: python sim/timeline.py --scale 1.0 --begin 14400 --end 27000 [--routes ...] [--top 4]
+Usage: python tools/timeline.py --scale 1.0 --begin 14400 --end 27000 [--routes ...] [--top 4]
 """
 import argparse, pathlib, subprocess, tempfile, xml.etree.ElementTree as ET, sumolib
 

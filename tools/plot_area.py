@@ -1,6 +1,6 @@
 """Draw part of the SUMO network (edges by road class, lane count as width, arrows for direction,
 traffic lights as red dots) to compare against Apple/Google Maps.
-Usage: python sim/plot_area.py LAT LON RADIUS_M out.png [--labels]
+Usage: python tools/plot_area.py LAT LON RADIUS_M out.png [--labels]
 """
 import sys, math, sumolib, matplotlib
 matplotlib.use("Agg"); import matplotlib.pyplot as plt

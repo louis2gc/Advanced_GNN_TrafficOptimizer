@@ -6,7 +6,7 @@ the worst junctions with street names, control type, lane counts and lat/lon, so
 against Apple/Google Maps.
 
 Usage:
-  python sim/diagnose.py --routes data/sumo/background_weekday.rou.xml --begin 25200 --end 32400 [--scale 1]
+  python tools/diagnose.py --routes data/sumo/background_weekday.rou.xml --begin 25200 --end 32400 [--scale 1]
 """
 import argparse, collections, pathlib, re, subprocess, tempfile, xml.etree.ElementTree as ET
 import sumolib
