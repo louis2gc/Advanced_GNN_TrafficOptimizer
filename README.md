@@ -7,8 +7,8 @@ are built**, what comes from data and what is assumed, with the equations and a 
 
 > Status (measured 2 Dec 2026, weekday, current network + demand): the network and background traffic are
 > built. **At 50% demand the full day runs cleanly (0 teleports). At 100%, 00:00–12:00 is usable
-> (33 teleports) but the afternoon gridlocks from ~15:00.** The VTC/taxi layer (target: ~50% of cars) and
-> the controllers are not built yet. See [Current status](#7-current-status-known-problems-and-history).
+> (33 teleports) but the afternoon gridlocks from ~15:00.** The morning scenario supports Webster,
+> max-pressure, and a TLC-based ride-hailing and taxi fleet. See [Current status](#7-current-status-known-problems-and-history).
 
 ---
 
@@ -48,6 +48,125 @@ Colours: **grey = through traffic, blue = cars that park, green = internal trips
 | `sim/diagnose.py` | runs SUMO and ranks the junctions where traffic breaks down |
 | `sim/plot_area.py` | draws part of the network (to compare with Apple/Google Maps) |
 | `sim/traci_inject_reroute.py` | check that TraCI can insert a car and change its destination mid-trip |
+| `sim/control.py` | common TraCI episode, Webster and max-pressure runs, and metrics |
+| `sim/signals.py` | legal signal transitions and the max-pressure policy |
+| `sim/rides/` | TLC request generation, fleet dispatch, and background traffic replacement |
+
+### Step 2 — Signal controller baselines
+
+Generate the weekday demand with `python -m sim.build_demand --day weekday` first. Run these commands
+from the repository root with the SUMO environment active:
+
+```bash
+python -m sim.control --policy webster --output data/sumo/demand/runs/webster
+python -m sim.control --policy max-pressure --output data/sumo/demand/runs/max-pressure
+```
+
+Both runs warm up from midnight under Webster at 50% demand with seed 1. They measure 06:30–10:00
+using 1 s SUMO steps and a 5 s decision interval. The background configuration applies the same demand
+scale during warm-up and control. The CLI exposes `--start`, `--end`, `--scale`, `--seed` and `--interval`.
+
+Max-pressure compares the current and next greens using upstream minus downstream queues by movement.
+It assumes uniform turning shares across the connected outgoing lanes of each incoming lane. It uses a
+7 s minimum green and a 60 s maximum green for eligible signals, configurable with `--min-green` and
+`--max-green`. An advance enters the original clearance sequence. SUMO runs its yellow and any
+all-red phases. Signals without an eligible cyclic program continue on their fixed schedule.
+Use `--signals` followed by signal IDs to restrict max-pressure to a subset.
+
+Each run writes `summary.json`, `phases.jsonl` and `signals.json`. The summary includes departures,
+arrivals, teleports, active vehicles and stopped vehicle-seconds by class. Stopped vehicle-seconds
+count one second per active vehicle below 0.1 m/s, excluding scheduled parking and service stops.
+The summary also reports approach queues and vehicles still waiting to enter. The phase log records
+phase changes, including policy commands and programmed transitions.
+
+Validation on SUMO 1.28.0, 06:30–10:00, at 50% background demand and seed 1:
+
+| Metric | Webster | Max-pressure |
+|---|---:|---:|
+| Stopped vehicle-seconds | 393,281 | 350,030 |
+| Vehicles arrived | 14,667 | 14,666 |
+| Teleports | 0 | 1 (collision) |
+| Vehicles waiting to enter at 10:00 | 0 | 0 |
+
+Both runs started from the same state. Max-pressure controlled 45 of the 55 signals. The phase logs
+confirmed that policy advances followed the programmed clearance sequence and green bounds. Stopped
+vehicle-seconds fell by 11% in this episode.
+
+For another policy, construct `sim.control.Episode` with the scenario and seed, call `reset()`, and
+pass a dictionary of signal IDs to actions to `step(actions)`. Actions use `0` for hold
+and `1` for advance. The action mask marks each legal action, and omission means hold until
+the next decision or the programmed green limit. `signals.json` gives stable signal IDs,
+ordered incoming and outgoing lane IDs, and the movement indices linking those arrays to phases.
+Observations provide phase and elapsed time, lane queues, incoming lane entries over the previous
+decision interval, and outgoing occupancy as a fraction. Lane entries include lane changes.
+`step` returns the observation, class-specific stopped vehicle-seconds accrued during the interval,
+and the end-of-episode flag. Call `close()` when finished.
+
+### Step 3 — Ride-hailing and yellow taxis
+
+The example uses Wednesday 18 March 2026 at 50% demand. Generate the weekday background once
+with `python -m sim.build_demand --day weekday`, then prepare, calibrate and run the scenario:
+
+```bash
+source .venv/bin/activate
+bash scripts/download_tlc.sh data/raw/tlc 2026-03  # if the March files are missing
+scenario=data/sumo/demand/scenarios/2026-03-18
+python -m sim.rides prepare --date 2026-03-18 --output "$scenario"
+python -m sim.rides calibrate "$scenario"
+python -m sim.control --fleet "$scenario" --policy webster --output data/sumo/demand/runs/fleet-webster
+python -m sim.control --fleet "$scenario" --policy max-pressure --output data/sumo/demand/runs/fleet-max-pressure
+```
+
+The two policies share requests, fleet sizes, background routes and a Webster warm-up through 06:30.
+The full date and requested scale apply at preparation. The run uses the already scaled input at
+SUMO scale 1. Add `--edge-output PATH` to a run to record SUMO link counts from midnight.
+For a background-only comparison at the same scale, use `--config "$scenario/baseline.sumocfg" --scale 1`.
+
+- **Requests.** HVFHV uses TLC request time. Yellow taxi uses recorded pickup time as a street-hail
+  proxy. Endpoints in partially covered zones are sampled using their area share inside the map.
+  Local pickups and drop-offs use passenger-accessible curb lanes. An external end is routed through
+  a reachable gate sampled by proximity to the zone and hourly background through flow. Inbound
+  passengers enter the map after an assumed five minutes. Pickup wait is measured only for pickups
+  inside the map. The timestamps for yellow taxis support simulated comparisons across policies.
+- **Dispatch.** The default pools have 110 HVFHV drivers and 35 yellow taxis. Every five seconds,
+  the dispatcher assigns available drivers by estimated free-flow time to the pickup. A driver
+  enters the road network when assigned, drives to the pickup, stops for five seconds, then continues
+  with the passenger. Between jobs, drivers wait off-road at the last drop-off. Drivers who leave the
+  map become available at a sampled entry after ten minutes. Fleet sizes and off-map delays are
+  configurable on `prepare`. Use `--surge 27000,27900,2` to add a synthetic second set of requests
+  from 07:30–07:45 while retaining the underlying dated sample. Prepare and calibrate in a new directory.
+- **Traffic replacement.** A fixed Webster reference run records inserted fleet vehicles and their
+  assigned routes, including deadhead travel. For each departure hour, calibration removes one
+  background vehicle per reference insertion where capacity permits and minimizes the differences
+  at boundary gates and calibrated interior links. Existing parking itineraries retain their schedules.
+  `balance.json` records the remaining differences by point and hour. The matched values describe
+  assigned routes grouped by departure hour. The optional SUMO edge output measures realized counts.
+- **Results.** `ride_requests.csv` records each request's assignment, insertion, pickup, completion and
+  final status. `summary.json` reports waits by service, including the 95th percentile and accrued
+  wait through the end of the episode for pending requests, alongside road traffic metrics by class.
+
+The 18 March scenario generated 3,028 requests through 10:00. Both policy runs used the same 1,986
+requests in the 06:30–10:00 measurement window and the same initial state. The wait averages use
+requests picked up inside the study area.
+
+| Metric | Webster | Max-pressure |
+|---|---:|---:|
+| HVFHV pickups in the map | 619 / 625 | 623 / 625 |
+| Mean HVFHV pickup wait | 186.6 s | 177.3 s |
+| Yellow taxi pickups in the map | 119 / 121 | 119 / 121 |
+| Mean yellow taxi pickup wait | 139.6 s | 139.5 s |
+
+The Webster calibration run inserted 2,993 fleet vehicles from midnight through 10:00. Calibration
+then removed the same number of background vehicles. In the subsequent Webster run with balanced
+demand, recorded counts at the tracked points changed by +0.4% at entries, +0.1% across the calibrated
+interior links and −6.8% at exits relative to the background-only run. The aggregate exit gap remains
+a calibration limitation. The pickup results describe a single simulated date.
+
+For the GNN, use `Fleet.open(scenario)` and `fleet.bind(episode)` before `episode.reset()`.
+Configure the episode with `balanced.sumocfg` and scale 1. The fleet resets with SUMO.
+`fleet.assigned_vehicle_ids()` returns inserted, currently assigned vehicles. Read their current
+route and route index through TraCI at decision time for the taxi-route variant. Use the fleet
+request manifest to drive the simulation and keep the policy observation restricted to live data.
 
 ### Two SUMO terms used below
 
@@ -326,13 +445,11 @@ network stops gridlocking.
    entries. This is now the largest uncertainty and probably too high on West St / FDR.
 5. Signal timings are Webster fixed-time plans, not NYC DOT plans. Parked cars do not block lanes (no
    double parking). No pedestrians, buses or trucks yet.
-6. **VTC/taxi share.** All ~151k vehicles are currently labelled background (`bg_*`). The target is **~50% of
-   cars labelled VTC/taxi**, taken out of the existing volumes (the counts already include them), not added
-   on top. Only part of that 50% is explained by trips: 2026 TLC data (March, weekdays) gives ~19,000
-   HVFHV + yellow trips per weekday with at least one end in the map (15,300 HVFHV + 3,700 yellow,
-   q-weighted), i.e. ~13% of vehicles; the empty drive to each pick-up / away from each drop-off roughly
-   doubles that. The rest of the 50% would be taxis/VTCs passing through or cruising, which no public dataset
-   observes, so the 50% is an **assumption** and should be varied in experiments.
+6. **VTC/taxi share.** The explicit service fleet follows the sampled TLC demand, with simulated
+   deadheading before pickups. In the default episode, 50% is the scale applied to both underlying
+   road demand and TLC requests. A separate assumption that 50% of vehicles are taxis or ride-hailing
+   vehicles would also require estimating cruising and through traffic. That share can be tested as
+   a future sensitivity scenario.
 
 ---
 
