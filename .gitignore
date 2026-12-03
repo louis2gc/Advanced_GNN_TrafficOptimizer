@@ -1,0 +1,10 @@
+test.py
+.idea/
+CS224W_Claude_Handoff.md
+.venv/
+.DS_Store
+# raw TLC monthly trip files are too big for GitHub (55-513 MB each): re-download with scripts/download_tlc.sh
+data/raw/tlc/*_tripdata_*.parquet
+data/sumo/demand/
+__pycache__/
+docs/zoom_requests/

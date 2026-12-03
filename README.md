@@ -5,9 +5,10 @@ CS224W project. We simulate a small part of Lower Manhattan (the Financial Distr
 neural network controller for its traffic lights. This README explains **how the simulator and its traffic
 are built**, what comes from data and what is assumed, with the equations and a worked example.
 
-> Status: network + background (non-ride-hailing) traffic are built. The ride-hailing layer and the
-> controllers are not built yet. At full data-derived demand the network **gridlocks at the morning peak**;
-> see [Known problems](#7-known-problems-and-what-would-fix-them).
+> Status (measured 2 Dec 2026, weekday, current network + demand): the network and background traffic are
+> built. **At 50% demand the full day runs cleanly (0 teleports). At 100%, 00:00–12:00 is usable
+> (33 teleports) but the afternoon gridlocks from ~15:00.** The VTC/taxi layer (target: ~50% of cars) and
+> the controllers are not built yet. See [Current status](#7-current-status-known-problems-and-history).
 
 ---
 
@@ -18,7 +19,8 @@ python3 -m venv .venv && .venv/bin/pip install eclipse-sumo traci sumolib pandas
 source .venv/bin/activate
 
 bash scripts/download_tlc.sh                 # 2026 Jan-Jun yellow + HVFHV trips, taxi zones   (~3.5 GB)
-python scripts/download_tlc_history.py 2025 1 6   # 2025 Jan-Jun HVFHV, only trips touching our zones (~125 MB kept)
+# The next three are already in the repo (data/raw/dot, data/raw/mta, data/raw/tlc_history); rerun only to refresh.
+python scripts/download_tlc_history.py 2025 1 6   # 2025 Jan-Jun HVFHV, only trips touching our zones (~120 MB kept)
 python scripts/download_dot.py               # NYC DOT speeds (10 links) + volume counts (Manhattan 2022-26)
 python scripts/download_mta.py               # MTA congestion-zone entries + tunnel crossings, hourly, 2026 H1
 
@@ -26,10 +28,13 @@ bash scripts/build_sumo_net.sh               # data/map.osm -> data/sumo/lower_m
 python -m sim.build_demand --day weekday     # background traffic -> data/sumo/background_weekday.sumocfg
 python sim/diagnose.py --routes data/sumo/demand/local.rou.xml data/sumo/demand/through.rou.xml \
     --additional data/sumo/demand/vtypes.add.xml data/sumo/demand/parking.add.xml --begin 0 --end 43200
-(cd data/sumo && sumo -c background_weekday.sumocfg --scale 0.5 --end 23410 --save-state.times 23400 \
-    --save-state.files demand/state_weekday_0630_scale0.5.xml.gz)   # 06:30 snapshot for the morning view
-sumo-gui -c data/sumo/weekday_morning.sumocfg      # watch 06:30-10:00 at 50% demand (needs XQuartz on macOS)
+(cd data/sumo && sumo -c background_weekday.sumocfg --end 23410 --save-state.times 23400 \
+    --save-state.files demand/state_weekday_0630.xml.gz)   # 06:30 snapshot for the morning view
+sumo-gui -c data/sumo/weekday_morning.sumocfg      # watch 06:30-10:00 at 100% demand (needs XQuartz on macOS)
 ```
+
+Only the 2026 TLC monthly trip files (55–513 MB each) are git-ignored; everything else in `data/raw/` is
+committed. Generated files in `data/sumo/demand/` are ignored: run `python -m sim.build_demand` first.
 
 In `sumo-gui`: scroll = zoom, drag = pan, right-click a traffic light for its phases, the *Delay* box sets speed.
 Colours: **grey = through traffic, blue = cars that park, green = internal trips.**
@@ -114,8 +119,8 @@ roundabouts and ramps, joins junction clusters, uses OSM `traffic_signals` tags 
   07:00–08:00 demand → `data/sumo/demand/tls_webster.add.xml` (cycles 60–120 s). This replaces netconvert's
   equal-split 90 s plans and is the fixed-time baseline for the controllers.
 
-Result: 363 edges, 53 traffic lights (some are mid-block crosswalk signals). Signal plans are SUMO defaults,
-**not** NYC DOT timing plans.
+Result: 386 edges, 55 traffic lights (some are mid-block crosswalk signals). Signal plans are Webster
+fixed-time plans computed by SUMO, **not** NYC DOT timing plans.
 
 ---
 
@@ -137,9 +142,9 @@ worse (see the isolation results in section 7). `sim/diagnose.py --rerouting` tu
 ### 4.2 The map boundary
 
 The bbox's west and south sides are water. An **entry edge** is a car road that starts within 40 m of a bbox
-side and points inward (its end is ≥ 5 m farther from the side); an **exit edge** is the reverse. That gives
-27 entries and 27 exits: West St, the tunnel portal, FDR Drive and ramps, Broadway, Pearl, South St and side
-streets. Through and parking cars appear only on entry edges, at full speed in the best lane.
+side and points inward (its end is ≥ 5 m farther from the side); an **exit edge** is the reverse. After
+removing duplicates (4.3) that gives **19 entries and 18 exits**: West St, the tunnel portal, FDR Drive and
+ramps, Broadway, Pearl, South St and side streets. Through and parking cars appear only on entry edges, at full speed in the best lane.
 
 ### 4.3 How many cars enter at each boundary edge: C_in(h)
 
@@ -163,7 +168,7 @@ streets. Through and parking cars appear only on entry edges, at full speed in t
 * **Duplicate entries removed.** An edge directly behind another entry edge (the next segment of the same
   street, ≤ 40 m in) used to count as a second entry with its own inflow. West St southbound was counted
   three times (2,500 + 1,500 + 800 veh/h). Now an entry fed by an entry that starts ≥ 10 m closer to the
-  boundary is dropped (same for exits): 27 → 18 entries, 27 → 18 exits.
+  boundary is dropped (same for exits): 27 → 19 entries, 27 → 18 exits.
 
 `C_in(h) = Σ_b in_b(h)`.
 
@@ -199,26 +204,27 @@ Fitted once for the whole day: **σ = 0.0505** (5% of CRZ drop-offs are in our m
 
 At **08:00–09:00**:
 
-1. Boundary inflow: tunnel observed 2,177 + other 26 entries 10,641 (rates × profile 1.00) → **C_in = 12,818**.
+1. Boundary inflow: tunnel observed 2,177 + the other 18 entries (calibrated West St / FDR, class rates
+   elsewhere) → **C_in = 10,030**.
 2. CRZ: I = 30,969 entering, O = 25,607 leaving → net +5,362 cars accumulating below 60 St.
 3. Our map: N = 0.0505 × 5,362 = **+271** more arrivals than departures.
 4. Ride-hailing 2025 at 8h: oi = 502 drop-offs into the map, io = 356 pick-ups out.
 5. OI = 1.458 × 502 = **733** cars arrive and park; IO = 1.348 × 356 = **480** parked cars leave
    (OI − IO = 252, close to N = 271).
 6. II = ρ × (733 + 480) with ρ = 0.034 → **42** internal trips.
-7. OO = 12,818 − 733 = **12,086** through cars; C_out = 12,086 + 480 = **12,566** cars leave the map.
+7. OO = 10,030 − 733 = **9,297** through cars; C_out = 9,297 + 480 = **9,778** cars leave the map.
 8. Per entry edge, each type is split in proportion to that edge's inflow. E.g. the tunnel (2,177 in):
-   2,177 × 733/12,818 = 124 of its cars park in the map and 2,053 drive through.
+   2,177 × 733/10,030 = 159 of its cars park in the map and 2,018 drive through.
 
 | hour | C_in | OO | OI | IO | II | C_out | N (CRZ-scaled) |
 |---|---|---|---|---|---|---|---|
-| 03h | 2,433 | 2,360 | 73 | 79 | 4 | 2,439 | +58 |
-| 08h | 12,818 | 12,086 | 733 | 480 | 42 | 12,566 | +271 |
-| 13h | 11,832 | 11,386 | 446 | 468 | 23 | 11,854 | −208 |
-| 18h | 12,832 | 12,240 | 592 | 745 | 35 | 12,985 | −123 |
-| **day** | **235,598** | **224,920** | **10,678** | **10,678** | **523** | | |
+| 03h | 1,296 | 1,223 | 73 | 79 | 4 | 1,302 | +58 |
+| 08h | 10,030 | 9,297 | 733 | 480 | 42 | 9,778 | +271 |
+| 13h | 9,231 | 8,785 | 445 | 468 | 23 | 9,253 | −208 |
+| 18h | 9,744 | 9,153 | 592 | 745 | 35 | 9,898 | −123 |
+| **day** | **172,274** | **161,596** | **10,678** | **10,678** | **523** | | |
 
-So about **95% of the cars crossing the boundary are through traffic**, and about 10,700 cars per weekday park
+So about **94% of the cars crossing the boundary are through traffic**, and about 10,700 cars per weekday park
 in the map.
 
 ![demand](docs/img/demand_weekday.png)
@@ -283,9 +289,10 @@ Example vehicles from `data/sumo/demand/local.rou.xml`:
 For every (entry, exit) pair except immediate U-turns, `duarouter` makes 3 candidate paths with edge travel
 times randomly scaled by 1–2. SUMO's `routeSampler.py` then picks how many cars use each candidate so that,
 per hour, entry edge b sees `in_b(h) × OO(h)/C_in(h)` cars and exit edge b' sees `OO(h) × w_b'(h)/Σw`.
-It reaches about 86% of the target *counts* (0 overflow), but only about **137k through vehicles per day vs the
-225k target (61%)**: many paths pass several counted boundary edges (e.g. along West St), so one car fills
-more than one target. The OO numbers in 4.4 are therefore an upper bound on what is simulated.
+It places **140,452 through vehicles per day vs the 161,596 target (87%)**: many paths pass several counted
+edges (e.g. along West St), so one car fills more than one target. The OO numbers in 4.4 are therefore an
+upper bound on what is simulated. In total a weekday has ~151k vehicles: 140,452 through, 10,281 parking
+(including overnight halves) and 477 internal.
 
 ### 4.8 What changed from the first version
 
@@ -317,17 +324,41 @@ network stops gridlocking.
 3. σ assumes cars park where ride-hailing riders are dropped off.
 4. Through traffic = C_in − OI inherits the error of the **assumed per-lane rates** on the 26 non-tunnel
    entries. This is now the largest uncertainty and probably too high on West St / FDR.
-5. Signal timings are SUMO defaults. Parked cars do not block lanes (no double parking). No pedestrians,
-   buses or trucks yet. Ride-hailing vehicles are still counted inside the background volumes; they must be
-   subtracted once the ride-hailing layer exists.
+5. Signal timings are Webster fixed-time plans, not NYC DOT plans. Parked cars do not block lanes (no
+   double parking). No pedestrians, buses or trucks yet.
+6. **VTC/taxi share.** All ~151k vehicles are currently labelled background (`bg_*`). The target is **~50% of
+   cars labelled VTC/taxi**, taken out of the existing volumes (the counts already include them), not added
+   on top. Only part of that 50% is explained by trips: 2026 TLC data (March, weekdays) gives ~19,000
+   HVFHV + yellow trips per weekday with at least one end in the map (15,300 HVFHV + 3,700 yellow,
+   q-weighted), i.e. ~13% of vehicles; the empty drive to each pick-up / away from each drop-off roughly
+   doubles that. The rest of the 50% would be taxis/VTCs passing through or cruising, which no public dataset
+   observes, so the 50% is an **assumption** and should be varied in experiments.
 
 ---
 
-## 7. Known problems and what would fix them
+## 7. Current status, known problems and history
 
-See `data/sumo/demand/diagnose_*.txt` for the full output of `sim/diagnose.py`.
+### Current status (measured 2 Dec 2026)
 
-**Afternoon at 100% (latest).** Isolation 00:00–18:00: through traffic alone 6 teleports, parking + internal
+Weekday, current network and demand, rerouting off, `time-to-teleport` 300 s, `sumo -c
+data/sumo/background_weekday.sumocfg --scale S --end E --duration-log.statistics`:
+
+| Demand | Window | Cars inserted | Waiting to enter at end | Teleports | Mean waiting time per trip | Mean time lost per trip |
+|---|---|---|---|---|---|---|
+| **50%** | 00:00–12:00 | 30,442 | **0** | **0** | 27 s | 45 s |
+| **50%** | full day | 75,605 | **0** | **0** | 29 s | 48 s |
+| 100% | 00:00–12:00 | 60,884 | 0 | 33 (28 yield, 4 jam, 1 collision) | 60 s | 100 s |
+| 100% | full day | 123,342 | 27,868 | 7,854 (4,520 jam, 2,863 yield, 468 wrong lane) | 325 s | 369 s |
+
+* **50% is clean for the whole day** and is the scenario to use for controller experiments now.
+* **100% works until ~15:00**, then West St southbound collapses (below). The 100% morning view
+  (`weekday_morning.sumocfg`, 06:30–10:00) is fine.
+* Every table further down is **history**: each is from the round it describes, on an older network or
+  demand, and is superseded by this one. `data/sumo/demand/diagnose_*.txt` has full `sim/diagnose.py` output.
+
+### History (newest first)
+
+**Afternoon at 100%.** Isolation 00:00–18:00: through traffic alone 6 teleports, parking + internal
 alone 0, both together 634, so it is an interaction / total-load effect. First edge to fill and stay full
 (occupancy > 50% for the rest of the run): **15:00, the 1-lane U-turn loop around the underpass portal**
 (`46116170#0`, West St SB → NB), then at 15:15 West St southbound all the way north, West Thames St, then
@@ -540,8 +571,9 @@ What would fix it (needs ground truth, e.g. Apple Maps satellite/Look Around scr
 
 Two configs:
 
-* `data/sumo/background_weekday.sumocfg`: full day from 00:00, 100% demand (gridlocks at the peak).
-* `data/sumo/weekday_morning.sumocfg`: 06:30–10:00 at 50% demand, started from a saved 06:30 state so
-  overnight-parked cars are in place. Good for watching.
+* `data/sumo/background_weekday.sumocfg`: full day from 00:00, 100% demand (gridlocks from ~15:00; add `--scale 0.5` for a clean full day).
+* `data/sumo/weekday_morning.sumocfg`: 06:30–10:00 at 100% demand, started from a saved 06:30 state so
+  overnight-parked cars are in place. Good for watching. Add `--scale 0.5` for the clean 50% scenario
+  (the 06:30 state was saved at 100%, so the first minutes still hold the 100% traffic).
 
 Route and demand files in `data/sumo/demand/` are generated (git-ignored): run `python -m sim.build_demand`.
