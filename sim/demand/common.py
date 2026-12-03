@@ -18,8 +18,19 @@ RATE_PER_LANE = {"motorway": 600, "trunk": 500, "motorway_link": 400, "trunk_lin
                  "primary": 350, "secondary": 350, "primary_link": 250, "tertiary": 250,
                  "unclassified": 180, "residential": 150, "living_street": 50}
 HIGHWAY = {"motorway", "trunk", "motorway_link", "trunk_link"}
+# (Removing primary/secondary was tried: no effect on the afternoon collapse, so kerb parking stays allowed.)
 PARKABLE = {"primary", "secondary", "tertiary", "residential", "unclassified", "living_street"}
 TUNNEL_NAME = "Brooklyn–Battery Tunnel"  # OSM name of the Hugh L. Carey Tunnel
+
+
+# Entry edges whose inflow is set from DOT count stations inside the map instead of the class rate
+# (README, "Boundary inflow"). Station ids = DOT segmentid in data/raw/dot/dot_counts_battery_stations.csv.
+STATIONS = {"viaduct_sb": (142396, "SB"),     # West St -> Battery Park Underpass -> FDR, 2012-13
+            "underpass_nb": (142397, "NB"),   # FDR -> Battery Park Underpass -> West St, 2011
+            "battery_pl_eb": (115077, "EB")}  # Battery Pl eastbound at Washington St, 2009
+WEST_ST_SB_ENTRY = "in_46422586#0"  # stub added by scripts/extend_boundary.py   # West St southbound crossing the north edge of the map
+FDR_SB_ENTRY = "1329577833"       # FDR Drive southbound crossing the east edge of the map
+BATTERY_PL_FROM_WEST_ST = 0.5     # ASSUMED share of Battery Pl eastbound traffic that came down West St
 
 
 def road_class(edge):
@@ -42,6 +53,13 @@ def boundary_edges(net):
     car = [e for e in net.getEdges() if e.allows("passenger") and not e.isSpecial()]
     ent = [e for e in car if dist(e.getFromNode()) < BOUNDARY_M and dist(e.getToNode()) > dist(e.getFromNode()) + 5]
     ext = [e for e in car if dist(e.getToNode()) < BOUNDARY_M and dist(e.getFromNode()) > dist(e.getToNode()) + 5]
+    # An edge right behind another entry edge is not a second entry (it carries the same cars): drop entries
+    # fed by an entry, and exits that feed an exit. Without this West St southbound was counted three times.
+    ent_ids = {e.getID() for e in ent}; ext_ids = {x.getID() for x in ext}
+    ent = [e for e in ent if not any(i.getID() in ent_ids and dist(i.getFromNode()) < dist(e.getFromNode()) - 10
+                                     for i in e.getIncoming())]
+    ext = [x for x in ext if not any(o.getID() in ext_ids and dist(o.getToNode()) < dist(x.getToNode()) - 10
+                                     for o in x.getOutgoing())]
     return ent, ext
 
 

@@ -1,0 +1,69 @@
+<!-- Lane-level corrections from Apple Maps imagery (docs/zoom_requests/02, user screenshots Nov 2026).
+     West St northbound at Morris St (node 42451370): West St surface lanes (edge 1227811507) are the RIGHT
+     roadway and feed the two right-turn-only lanes to the Brooklyn-bound tunnel ramp (420888152 lanes 0-1);
+     the Battery Park Underpass / FDR lanes (989390264) come up in the middle and continue straight
+     (420888152 lanes 3-4). They no longer share a target lane, so they can have green together.
+     The underpass cannot turn right onto Morris St (median + surface lanes in between).
+     SUMO lane 0 = rightmost lane. -->
+<connections>
+    <delete from="1227811507" to="5672148#0" fromLane="0" toLane="0"/>
+    <delete from="1227811507" to="420888152" fromLane="0" toLane="2"/>
+    <delete from="1227811507" to="420888152" fromLane="1" toLane="3"/>
+    <delete from="989390264" to="5672148#0" fromLane="0" toLane="0"/>
+    <delete from="989390264" to="420888152" fromLane="0" toLane="3"/>
+    <delete from="989390264" to="420888152" fromLane="1" toLane="4"/>
+    <delete from="-5672148#4" to="420888152" fromLane="0" toLane="1"/>
+
+    <connection from="1227811507" to="5672148#0" fromLane="0" toLane="0"/>
+    <connection from="1227811507" to="420888152" fromLane="0" toLane="0"/>
+    <connection from="1227811507" to="420888152" fromLane="1" toLane="1"/>
+    <connection from="1227811507" to="420888152" fromLane="1" toLane="2"/>
+    <connection from="989390264" to="420888152" fromLane="0" toLane="3"/>
+    <connection from="989390264" to="420888152" fromLane="1" toLane="4"/>
+
+    <!-- FDR eastbound leaving the Battery Park Underpass (edge 993795183, 2 lanes) into the 3-lane weave
+         (1080964113#0) where the South St on-ramp joins on the right and the off-ramp leaves on the right
+         43 m later. netconvert shifted both underpass lanes to the left (lanes 1-2), so ~390 veh/h bound for
+         the off-ramp had to cross the merging on-ramp stream. The underpass right lane may also continue
+         into the right (ramp) lane, as on the real viaduct. -->
+    <connection from="993795183" to="1080964113#0" fromLane="0" toLane="0"/>
+
+    <!-- Tunnel exit ramp onto West St southbound at Joseph P. Ward St (node cluster_246909454_...; zoom
+         request 10 + user screenshot with lane arrows). Apple Maps: 2 left-turn lanes from the tunnel join West
+         St southbound, which has 3 straight lanes. Before, netconvert overlapped the ramp with West St's lanes
+         (ramp had to yield to ~2,700 veh/h and queued into the tunnel). Now: ramp 2 lanes -> lanes 3-4 of a
+         5-lane West St SB (edges.edg.xml); West St SB -> lanes 0-2; U-turn from West St NB removed.
+         Further south the tunnel lanes (3-4) lead into the Battery Park Underpass (2 lanes) and West St's left
+         lane (2) may also enter it; lanes 0-1 stay on the surface. -->
+    <delete from="5672244" to="438362422#0" fromLane="3" toLane="3"/>
+    <connection from="1230733695#0" to="438362422#0" fromLane="0" toLane="3"/>
+    <connection from="1230733695#0" to="438362422#0" fromLane="1" toLane="4"/>
+    <connection from="222299240#0" to="438362422#0" fromLane="0" toLane="0"/>
+    <connection from="222299240#0" to="438362422#0" fromLane="1" toLane="1"/>
+    <connection from="222299240#0" to="438362422#0" fromLane="2" toLane="2"/>
+    <connection from="438362422#0" to="46116181#0" fromLane="0" toLane="0"/>
+    <connection from="438362422#0" to="46116181#0" fromLane="1" toLane="1"/>
+    <connection from="438362422#0" to="46116181#0" fromLane="2" toLane="1"/>
+    <connection from="438362422#0" to="1227811498#0" fromLane="2" toLane="0"/>
+    <connection from="438362422#0" to="1227811498#0" fromLane="3" toLane="0"/>
+    <connection from="438362422#0" to="1227811498#0" fromLane="4" toLane="1"/>
+    <delete from="1230733695#0" to="438362422#0" fromLane="0" toLane="1"/>
+    <delete from="1230733695#0" to="438362422#0" fromLane="1" toLane="2"/>
+    <delete from="438362422#0" to="1227811498#0" fromLane="3" toLane="1"/>
+
+    <!-- Battery Pl -> West St northbound (zoom request 11): the widened 2-lane segment 413203693 takes the
+         right turn from Battery Pl westbound in its right lane and the left turn from Battery Pl eastbound in
+         its left lane. The Battery Pl westbound lane next to the bus lane is marked RIGHT TURN ONLY. -->
+    <delete from="420888144#0" to="993793442#0" fromLane="1" toLane="0"/>
+    <connection from="420888144#0" to="413203693" fromLane="1" toLane="0"/>
+    <connection from="-993793442#1" to="413203693" fromLane="1" toLane="1"/>
+    <connection from="413203693" to="1331353392" fromLane="0" toLane="0"/>
+    <connection from="413203693" to="1331353392" fromLane="1" toLane="1"/>
+    <delete from="-993793442#1" to="413203693" fromLane="1" toLane="0"/>
+    <delete from="413203693" to="1331353392" fromLane="0" toLane="1"/>
+
+    <!-- West St northbound at Albany St (zoom request 12, user screenshot): 3 straight lanes + a right-turn
+         lane, no left-turn arrow. The left turn into Albany St westbound is not allowed; it blocked the inner
+         lane while waiting for gaps in 5 southbound lanes. -->
+    <delete from="1497982672" to="-46165816" fromLane="3" toLane="0"/>
+</connections>

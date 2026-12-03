@@ -1,0 +1,9 @@
+<!-- Lane-count corrections from Apple Maps imagery (docs/zoom_requests/11, user screenshot Nov 2026).
+     West St northbound surface roadway just north of Battery Pl (OSM way 413203693): 2 lanes, not 1. -->
+<edges>
+    <edge id="413203693" numLanes="2"/>
+    <!-- Tunnel exit ramp to West St southbound at Joseph P. Ward St (zoom request 10): 2 left-turn lanes, and
+         West St southbound continues with its 3 lanes plus the 2 tunnel lanes. -->
+    <edge id="1230733695#0" numLanes="2"/>
+    <edge id="438362422#0" numLanes="5"/>
+</edges>

@@ -29,7 +29,7 @@ def main():
     ap.add_argument("--end", type=int, default=32400)
     ap.add_argument("--scale", type=float, default=1.0)
     ap.add_argument("--net", default=str(NET))
-    ap.add_argument("--no-rerouting", action="store_true")
+    ap.add_argument("--rerouting", action="store_true", help="let cars re-plan routes around jams (off by default)")
     ap.add_argument("--top", type=int, default=15)
     a = ap.parse_args()
 
@@ -40,7 +40,7 @@ def main():
     cmd = ["sumo", "-n", a.net, "-r", ",".join(a.routes), "--begin", a.begin, "--end", a.end, "--scale", a.scale,
            "-a", ",".join([str(tmp / "ed.add.xml")] + a.additional), "--no-step-log", "--time-to-teleport", "300",
            "--duration-log.statistics", "--summary-output", tmp / "summary.xml", "--ignore-route-errors"]
-    if not a.no_rerouting:
+    if a.rerouting:
         cmd += ["--device.rerouting.probability", "1", "--device.rerouting.period", "120"]
     p = subprocess.run(list(map(str, cmd)), capture_output=True, text=True)
     log = p.stdout + p.stderr

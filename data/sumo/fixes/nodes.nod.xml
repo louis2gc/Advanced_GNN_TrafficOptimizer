@@ -1,0 +1,19 @@
+<!-- Junction-type corrections (README section 3). Pure merges (two streams into one road, nothing crossing)
+     become SUMO "zipper" junctions: vehicles alternate into the shared lane, like a real lane merge.
+     42451375  : U-turn loop around the Battery Park Underpass portal (West St SB -> NB) joining West St NB
+                 surface lanes north of Battery Pl (user screenshot, zoom request 11). Was part of a joined signal
+                 that gave West St NB 17 s of a 127 s cycle.
+     4145735057: South St on-ramp (0 m long, no acceleration lane) joining FDR Drive southbound.
+     4147546533: FDR southbound off-ramp (0 m) joining South St. 4145735059: South St on-ramp joining the FDR
+                 eastbound weave after the underpass. Both pure merges into a lane already in use.
+     cluster_246909454_3574648569_588593059: West St at Joseph P. Ward St, where the 2 tunnel-exit left-turn lanes
+                 cross West St NORTHBOUND to reach West St southbound (user screenshot with lane arrows: crosswalks
+                 and left-turn-only lanes = signalised). It was an unsignalised priority junction, so the tunnel
+                 traffic had to find gaps in ~3,000 veh/h of northbound traffic and queued into the tunnel. -->
+<nodes>
+    <node id="cluster_246909454_3574648569_588593059" type="traffic_light"/>
+    <node id="42451375" type="zipper"/>
+    <node id="4145735057" type="zipper"/>
+    <node id="4147546533" type="zipper"/>
+    <node id="4145735059" type="zipper"/>
+</nodes>

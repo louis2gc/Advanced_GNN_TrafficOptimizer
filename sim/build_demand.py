@@ -8,17 +8,19 @@ Writes to data/sumo/:
   demand/local.rou.xml       parking trips (enter -> park -> leave) + internal trips, routed by duarouter
   demand/through.rou.xml     through traffic fitted by routeSampler
   demand/targets_<day>.csv   hourly C_in, OO, OI, IO, II, CRZ net flow, ... ; targets_<day>.json fit summary
-  background_<day>.sumocfg   full-day simulation (with rerouting around jams)
+  background_<day>.sumocfg   full-day simulation (fixed routes, no rerouting)
 """
-import argparse, json, math, os, pathlib
+import argparse, json, math, os, pathlib, subprocess, sys
 import numpy as np, pandas as pd, sumolib
 
 from sim.demand import common, targets, parking, internal, through
 
+# Driver behaviour: sigma (random imperfection) 0.2 instead of 0.5, 2.0 m standstill gap instead of 2.5, 1 s
+# headway. A common urban calibration; SUMO defaults carry noticeably fewer veh/h/lane than NYC streets.
 VTYPES = """<additional>
-    <vType id="bg_through" vClass="passenger" color="170,170,170"/>
-    <vType id="bg_park" vClass="passenger" color="30,120,255"/>
-    <vType id="bg_internal" vClass="passenger" color="40,200,80"/>
+    <vType id="bg_through" vClass="passenger" sigma="0.2" minGap="2.0" tau="1.0" color="170,170,170"/>
+    <vType id="bg_park" vClass="passenger" sigma="0.2" minGap="2.0" tau="1.0" color="30,120,255"/>
+    <vType id="bg_internal" vClass="passenger" sigma="0.2" minGap="2.0" tau="1.0" color="40,200,80"/>
 </additional>
 """
 DAY = 86400
@@ -67,6 +69,34 @@ def write_parking(path, pedges, peak):
         f.write("</additional>\n")
 
 
+PLANS = {"am": 25200, "md": 43200, "pm": 57600}            # plan -> start of the 1 h demand window it is sized on
+SCHEDULE = [(18000, "am"), (36000, "md"), (54000, "pm"), (72000, "md")]  # (time of day, plan); "md" at 00:00
+
+
+def write_tls_plans(tools, out, local, thr, path, tod=False):
+    """tod=False: one "am" plan all day (default). tod=True: am/md/pm plans + WAUT switching (tried: on the
+    full day at 100% it was worse, 38.6k vs 27.9k cars waiting at midnight)."""
+    import xml.etree.ElementTree as ET
+    logics = []
+    for prog, begin in (PLANS.items() if tod else [("am", PLANS["am"])]):
+        f = out / f"tls_{prog}.add.xml"
+        through.run([sys.executable, tools / "tlsCycleAdaptation.py", "-n", common.NET, "-r", f"{local},{thr}",
+                     "-b", str(begin), "-o", f, "-p", prog, "--min-cycle", "60", "--max-cycle", "120",
+                     "-g", "7", "-y", "3"])
+        logics += list(ET.parse(f).getroot().iter("tlLogic"))
+    ids = sorted({l.get("id") for l in logics})
+    with open(path, "w") as fh:
+        fh.write("<additional>\n")
+        for l in logics:
+            fh.write("    " + ET.tostring(l, encoding="unicode").strip() + "\n")
+        for i in (ids if tod else []):
+            fh.write(f'    <WAUT refTime="0" id="w_{i}" startProg="md">\n')
+            for t, prog in SCHEDULE:
+                fh.write(f'        <wautSwitch time="{t}" to="{prog}"/>\n')
+            fh.write(f'    </WAUT>\n    <wautJunction wautID="w_{i}" junctionID="{i}"/>\n')
+        fh.write("</additional>\n")
+
+
 def write_cfg(path, net, routes, adds, begin=0, end=DAY, extra=""):
     rel = lambda p: os.path.relpath(p, path.parent)
     path.write_text(f"""<configuration>
@@ -77,11 +107,6 @@ def write_cfg(path, net, routes, adds, begin=0, end=DAY, extra=""):
     </input>
     <time><begin value="{begin}"/><end value="{end}"/></time>
     <processing><time-to-teleport value="300"/><ignore-route-errors value="true"/></processing>
-    <routing>
-        <device.rerouting.probability value="1"/>
-        <device.rerouting.period value="120"/>
-        <device.rerouting.adaptation-steps value="18"/>
-    </routing>
     <report><no-step-log value="true"/><no-warnings value="true"/></report>
     <gui_only><gui-settings-file value="view.settings.xml"/></gui_only>
 </configuration>
@@ -112,6 +137,11 @@ def main():
     ap.add_argument("--day", choices=["weekday", "weekend"], default="weekday")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--scale", type=float, default=1.0, help="multiply every volume (e.g. to leave room for ride-hailing)")
+    ap.add_argument("--tunnel-fdr-share", type=float, default=0.2,
+                    help="share of the tunnel's highway-only traffic that turns towards the FDR (assumption)")
+    ap.add_argument("--tunnel-local-grid-share", type=float, default=0.5,
+                    help="share of the tunnel's grid-bound traffic that enters the grid inside the map (assumption)")
+    ap.add_argument("--tod-plans", action="store_true", help="time-of-day signal plans (am/md/pm) instead of one")
     ap.add_argument("--sigma", type=float, default=None, help="override the map's share of CRZ trip ends")
     a = ap.parse_args()
 
@@ -120,7 +150,7 @@ def main():
     tools = pathlib.Path(os.environ.get("SUMO_HOME") or __import__("sumo").SUMO_HOME) / "tools"
     net = sumolib.net.readNet(str(common.NET))
 
-    res = targets.compute(net, a.day, a.sigma)
+    res = targets.compute(net, a.day, a.sigma, a.tunnel_fdr_share, a.tunnel_local_grid_share)
     t = res["table"]
     for col in ["C_in", "OO", "OI", "IO", "II", "C_out"]:
         t[col] *= a.scale
@@ -141,10 +171,22 @@ def main():
     through.run(["duarouter", "-n", common.NET, "--additional-files", f"{vt},{pk}", "--route-files", local_trips,
                  "-o", local, "--vtype-output", out / "local.vtypes.xml", "--ignore-errors", "--no-step-log", "--no-warnings", "--weights.random-factor", "1.5",
                  "--seed", a.seed])
-    thr = through.build_through(common.NET, tools, out, res["entries"], res["exits"], res["in_b"], res["w_out"], t, vt, a.seed)
+    thr = through.build_through(common.NET, tools, out, res["entries"], res["exits"], res["in_b"], res["w_out"], t, vt, a.seed,
+                                local_routes=local)
 
+    # Fixed-time signal plans sized to this demand (Webster's method, SUMO tlsCycleAdaptation), one plan per
+    # time of day like real NYC signals: "am" from 07-08h demand, "md" from 12-13h, "pm" from 16-17h, switched
+    # by a WAUT schedule (05h am, 10h md, 15h pm, 20h md). Replaces netconvert's equal-split 90 s defaults;
+    # this is also the "fixed-time" baseline for the controllers.
+    tls = out / "tls_webster.add.xml"
+    write_tls_plans(tools, out, local, thr, tls, tod=a.tod_plans)
     cfg = common.ROOT / f"data/sumo/background_{a.day}.sumocfg"
-    write_cfg(cfg, common.NET, [local, thr], [vt, pk])
+    write_cfg(cfg, common.NET, [local, thr], [vt, pk, tls])
+    # 06:30 snapshot (full demand) used by data/sumo/weekday_morning.sumocfg; regenerated on every build so it
+    # always matches the current network and routes.
+    subprocess.run(["sumo", "-c", cfg.name, "--end", "23410", "--save-state.times", "23400",
+                    "--save-state.files", "demand/state_weekday_0630.xml.gz", "--no-warnings"],
+                   cwd=cfg.parent, check=True, stdout=subprocess.DEVNULL)
 
     nights = sum(v["t_leave"] >= DAY for v in vehicles)
     summ = dict(res["summary"], dwell=dict(mu_commuter_h=dwell["mu_c"], mu_visitor_h=dwell["mu_v"], w=dwell["w"],

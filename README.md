@@ -44,6 +44,19 @@ Colours: **grey = through traffic, blue = cars that park, green = internal trips
 | `sim/plot_area.py` | draws part of the network (to compare with Apple/Google Maps) |
 | `sim/traci_inject_reroute.py` | check that TraCI can insert a car and change its destination mid-trip |
 
+### Two SUMO terms used below
+
+* **Rerouting** (`device.rerouting`): each car periodically (e.g. every 120 s) recomputes its fastest
+  remaining route using current travel times, like a navigation app. Without it, a car keeps the route it
+  was given at departure. Here it is **off**: it sent many cars onto the same detours at once and spread jams.
+* **Teleport**: if a car cannot move for `time-to-teleport` seconds (300 s here), SUMO removes it from its
+  lane and puts it further along its route, so that one deadlock does not freeze the whole simulation. The
+  reason is logged: *jam* (blocked by the car in front), *yield* (waited too long for a gap at a junction),
+  *wrong lane* (could not change into the lane its route needs). Teleports are not real behaviour: many
+  teleports mean the network or demand is wrong somewhere, and `sim/diagnose.py` counts them per junction.
+  "Waiting to enter" counts cars that should already have departed but could not, because their entry
+  road is full.
+
 ---
 
 ## 2. Data: what each source is used for
@@ -79,6 +92,28 @@ roundabouts and ramps, joins junction clusters, uses OSM `traffic_signals` tags 
   frequent cause of SUMO deadlocks); unsignalised junctions become priority junctions.
 * `--no-turnarounds.except-deadend`: no U-turns at intersections (illegal in business districts).
 
+* `scripts/fix_tls.py` (run last): netconvert gives two streams that **merge** separate green phases, as if
+  they crossed. Where one of them is a highway/ramp/West St trunk (side-by-side roadways meeting at a
+  crosswalk signal, e.g. the FDR underpass exit and West St surface lanes at Morris St, checked against Apple
+  Maps), the phases are combined and the merging stream gets `g` (green, yield at the merge). Changes 4
+  signals: Morris St / West St, tunnel ramp / West St, West Thames St / West St, Old Slip / South St.
+
+* `--osm.lane-access`: OSM bus lanes are imported (Battery Pl curb lanes, confirmed by the red "BUS ONLY"
+  lanes in the Apple Maps screenshots; peak-hour bus lanes on Trinity Pl / Greenwich St are treated as
+  all-day, since SUMO has no time-dependent lane permissions).
+* `scripts/extend_boundary.py`: 22 roads were cut by the bbox exactly at a junction (e.g. West St at Albany
+  St), so their through lanes connected to nothing and leaving cars had to end their trip in a 28 m stub
+  behind the signal. Each gets a 60 m straight stub beyond the map edge; the stubs are the new entry/exit edges.
+* `data/sumo/fixes/connections.con.xml`: hand lane corrections from imagery, each commented:
+  West St NB at Morris St (surface lanes on the right feed the tunnel-ramp lanes, underpass lanes in the
+  middle go straight, no right turn from the underpass onto Morris St), and the FDR eastbound weave after the
+  underpass (right lane may continue into the ramp lane).
+* `fix_tls.py` also combines phases with **no** conflict at all, again only at junctions with a highway
+  approach (so West St surface + underpass get green together at Morris St: 53 s of 66 s).
+* Signal **timing**: `sim/build_demand.py` runs SUMO's `tlsCycleAdaptation.py` (Webster's method) on the
+  07:00–08:00 demand → `data/sumo/demand/tls_webster.add.xml` (cycles 60–120 s). This replaces netconvert's
+  equal-split 90 s plans and is the fixed-time baseline for the controllers.
+
 Result: 363 edges, 53 traffic lights (some are mid-block crosswalk signals). Signal plans are SUMO defaults,
 **not** NYC DOT timing plans.
 
@@ -95,8 +130,9 @@ Result: 363 edges, 53 traffic lights (some are mid-block crosswalk signals). Sig
 | **II** internal | street inside | street inside | 0.5 mi local trip | fastest path (randomised) |
 
 An "OI" arrival and its later "IO" departure are **the same car**: it enters, parks in a SUMO
-`parkingArea` (off the road, occupying a space), waits, and leaves. All cars reroute around jams
-(`device.rerouting.probability = 1`, every 120 s, using travel times smoothed over the last 18 updates).
+`parkingArea` (off the road, occupying a space), waits, and leaves. Routes are **fixed at departure** (no
+rerouting): with rerouting on, cars detoured through side streets into the next jam and made gridlock much
+worse (see the isolation results in section 7). `sim/diagnose.py --rerouting` turns it back on for tests.
 
 ### 4.2 The map boundary
 
@@ -113,6 +149,21 @@ streets. Through and parking cars appear only on entry edges, at full speed in t
     busiest hour (weekday: 03h = 0.21, 08h = 1.00, 15h ≈ 1.0).
   * Rates per lane (veh/h at peak, **assumed**, rounded from DOT counts on streets in the map): motorway 600,
     trunk 500, motorway link 400, primary/secondary 350, tertiary 250, unclassified 180, residential 150.
+
+* **West St southbound and FDR southbound** (the two big highway entries) are calibrated to DOT count
+  stations **inside the map** (`data/raw/dot/dot_counts_battery_stations.csv`):
+
+  | Entry | Formula | Data |
+  |---|---|---|
+  | West St SB (north edge) | viaduct_SB(h) + tunnel_out(h) + 0.5 × BatteryPl_EB(h) | Battery Park Viaduct SB (West St → underpass → FDR), 27 weekdays 2012–13, peak 1,524/h at 9h; MTA tunnel southbound 2026; Battery Pl EB at Washington St 2009 (0.5 = assumed share coming from West St) |
+  | FDR SB (east edge) | mean(underpass_NB) × profile(h)/mean(profile) | Battery Park Underpass NB (FDR → West St), 2011, ~1 day of counts, so only its daily mean (652/h) is used |
+
+  Result at 08h: West St SB **3,539 veh/h** (was 2,500 assumed), FDR SB **764 veh/h** (was 1,200).
+  These counts are from 2009–2013, before congestion pricing; treat them as the best available, not exact.
+* **Duplicate entries removed.** An edge directly behind another entry edge (the next segment of the same
+  street, ≤ 40 m in) used to count as a second entry with its own inflow. West St southbound was counted
+  three times (2,500 + 1,500 + 800 veh/h). Now an entry fed by an entry that starts ≥ 10 m closer to the
+  boundary is dropped (same for exits): 27 → 18 entries, 27 → 18 exits.
 
 `C_in(h) = Σ_b in_b(h)`.
 
@@ -244,7 +295,7 @@ more than one target. The OO numbers in 4.4 are therefore an upper bound on what
 | Tunnel volume assumed (2 lanes × 600) | Tunnel observed hourly from MTA, both directions (≈ 2× higher at peak) |
 | Exits got their own assumed rates | Exit volumes derived: `C_out = OO + IO` |
 | No morning-in / evening-out difference | Parking arrivals peak 8–9h, departures 17–21h, from CRZ net flow + ride-hailing shapes |
-| Fixed routes | All cars reroute around jams every 120 s |
+| Fixed routes | Fixed routes (rerouting was tried and removed: it amplified jams) |
 
 ---
 
@@ -276,12 +327,189 @@ network stops gridlocking.
 
 See `data/sumo/demand/diagnose_*.txt` for the full output of `sim/diagnose.py`.
 
-Midnight → noon, weekday, with rerouting:
+**Afternoon at 100% (latest).** Isolation 00:00–18:00: through traffic alone 6 teleports, parking + internal
+alone 0, both together 634, so it is an interaction / total-load effect. First edge to fill and stay full
+(occupancy > 50% for the rest of the run): **15:00, the 1-lane U-turn loop around the underpass portal**
+(`46116170#0`, West St SB → NB), then at 15:15 West St southbound all the way north, West Thames St, then
+Battery Park City and Broadway. Tried, none fixed it:
 
-| Demand | Cars inserted | Still waiting to enter at noon | Teleports | Mean time lost per trip |
+| Change | Full day, waiting at midnight |
+|---|---|
+| baseline | 27,868 |
+| p_local 0.5 → 0.3 | 38,659 (reverted) |
+| time-of-day signal plans am/md/pm | 38,640 (kept as `--tod-plans`, off) |
+| no kerb parking on primary/secondary roads | 28,708 (reverted) |
+| interior targets minus parking-layer traffic | 27,868 (kept: more correct, neutral) |
+| drop through routes > 2.5× straight-line + 300 m | 72,348 (reverted, `drop_detours` kept unused) |
+
+Observed DOT speeds (weekday medians, `dot_speeds_2026H1_study_links.parquet`) show the real corridor **is**
+congested at these times but keeps moving: West St SB → tunnel portal 19 mph at 07h, **9–10 mph at 16–17h**;
+tunnel inbound 27–34 mph, **12–16 mph at 16–18h**. The simulation gets where and when right but turns heavy
+traffic into gridlock. Until that is fixed, use **00:00–15:00** windows (0 waiting at 100% by noon) for experiments.
+
+**80% → 100% (morning).** Timeline at 80% showed the east side failing first at the South St ↔ FDR ramps:
+
+1. **U-turn trips removed.** ~270 veh/h at 07–08h came down the FDR, left at South St and got straight back on
+   the FDR the other way (routeSampler allowed every entry/exit pair except an immediate U-turn). Candidate
+   routes now skip pairs on the same named road whose entry and exit are < 150 m apart (`through.uturn_pair`).
+   Daily demand drops from ~65k to ~61k vehicles by noon; count match 85% (was ~89%).
+2. Two more 0 m ramp merges (FDR SB off-ramp onto South St; South St on-ramp into the FDR weave) → `zipper`.
+
+| Demand (00:00–12:00) | Waiting at noon | Teleports | Time lost per trip |
+|---|---|---|---|
+| 60% | 0 | 0 | 48 s |
+| 80% | 0 | 2 | 55 s |
+| 90% | 0 | 9 | 64 s |
+| **100%** | **0** | **45** | **104 s** |
+
+**The full day at 100% still fails in the afternoon** (27,863 waiting at midnight, 8,171 teleports). Afternoon
+timeline: from 12:00 the 1-lane tunnel → Edgar St ramp (p_local = 0.5, ~650–780 veh/h) runs at 60–67%
+occupancy, Whitehall St / Broadway around Bowling Green fill from ~14:00, and West St southbound collapses at
+~15:45 (outbound peak, tunnel southbound 2,411 veh/h at 15h). Tried and reverted: p_local = 0.3 (38.7k waiting:
+pushes more tunnel traffic onto West St north) and time-of-day signal plans am/md/pm (38.6k; kept as
+`--tod-plans`). `weekday_morning.sumocfg` now runs at 100% from a 06:30 snapshot.
+
+**West St at Albany St (zoom request 12).** The screenshot shows West St northbound with 3 straight
+lanes + a right-turn lane and **no left-turn arrow**; the network allowed a left turn into Albany St from the
+inner lane, which blocked it while waiting for gaps in 5 southbound lanes. Removed (`connections.con.xml`).
+
+| Demand (00:00–12:00) | Waiting to enter at noon | Teleports | Time lost per trip |
+|---|---|---|---|
+| 50% | **0** | **1** | **46 s** |
+| 60% | **0** | **1** | **50 s** |
+| 80% | 14,293 | 3,517 | 462 s |
+| 100% | 25,852 | 4,926 | 689 s |
+
+**Tunnel destination split.** Nothing in the data said where tunnel cars go after the tunnel, and
+routeSampler sent 59% of them left across West St towards the FDR. Now the three tunnel ramps (each fed only by
+the tunnel) get hourly targets in `sim/demand/targets.py` + `through.py`:
+
+| Ramp | Target (veh/h, all tunnel traffic T(h) = MTA northbound count) |
+|---|---|
+| left at Ward St → underpass → FDR (`1230733695#0`) | T · f(h) · p_fdr |
+| onto West St northbound (`22927903`) | T · [f(h)(1 − p_fdr) + (1 − f(h))(1 − p_local)] |
+| Edgar St → Trinity Pl / Greenwich St (`46166213`) | T · (1 − f(h)) · p_local |
+
+f(h) = MTA "excluded roadway" share for the Hugh L. Carey Tunnel (trips that stayed on West St / FDR only,
+17–39% by hour, observed). **p_fdr = 0.2 and p_local = 0.5 are assumptions** (`--tunnel-fdr-share`,
+`--tunnel-local-grid-share`): Brooklyn → East Side traffic mostly uses the bridges; half of the grid-bound
+traffic is assumed to enter the grid inside the map. At 08h: 124 → FDR, 1,274 → West St north, 779 → grid
+(was 1,288 → FDR).
+
+| Demand (00:00–12:00) | Waiting to enter at noon | Teleports | Time lost per trip |
+|---|---|---|---|
+| 50% | **0** | **0** | **48 s** |
+| 60% | 3,488 | 1,026 | 177 s |
+| 80% | 20,386 | 3,877 | 766 s |
+| 100% | 30,847 | 4,800 | 938 s |
+
+Next bottleneck (timeline at 60%): West St **northbound at Albany St**, the last signal before the map edge,
+now carrying most tunnel traffic. Its inner lane shares through traffic with a permissive left turn into Albany
+St that waits for gaps in 5 southbound lanes (most "yield" teleports of any junction). Needs imagery: zoom
+request `docs/zoom_requests/12_west_st_albany.png`.
+
+**Round "what still breaks at 100%" (`sim/timeline.py`: slowest busy edges per 15 min).** Fixes, in order:
+
+1. FDR on-ramp from South St (0 m, no acceleration lane) and the U-turn loop around the underpass portal joining
+   West St NB were plain merges stuck behind yields / a joined signal (West St NB had 17 s of a 127 s cycle):
+   both are now SUMO `zipper` junctions (`data/sumo/fixes/nodes.nod.xml`, `--tls.unset 42451375`).
+2. West St at Joseph P. Ward St: the 2 tunnel left-turn lanes cross West St **northbound** to reach southbound.
+   It was unsignalised (tunnel traffic waited for gaps in ~3,000 veh/h): now a signal (crosswalks + turn-only
+   lanes in the screenshot), timed by Webster.
+3. Interior DOT counts added as routeSampler targets for through traffic (underpass West St → FDR; Battery Pl
+   eastbound at Washington St), so through cars no longer overload the Battery Pl surface route
+   (~2,000 veh/h at full demand vs the ~640 veh/h count).
+4. Driver behaviour calibrated (`sigma` 0.2, `minGap` 2.0 m, `tau` 1.0 s) in `sim/build_demand.py`.
+5. Tried and reverted: 250 m entry stubs (more cars got in and jammed inside).
+
+| Demand (00:00–12:00) | Waiting to enter at noon | Teleports | Time lost per trip |
+|---|---|---|---|
+| 50% | 1,048 | 23 | 100 s |
+| 60% | 2,765 | 8 | 106 s |
+| 80% | 22,889 | 3,442 | 789 s |
+| 100% | 35,789 | 4,340 | 891 s |
+
+Up to 60% the network itself flows (single-digit teleports); the cars "waiting" are all at the West St SB
+entry. **What still breaks above ~65% is a demand assumption, not the network:** at 07–08h routeSampler sends
+1,288 veh/h (59% of tunnel traffic) left across West St northbound at Ward St towards the underpass/FDR, which
+together with 1,888 veh/h of West St NB through traffic saturates that signal; its queue spreads to Morris St,
+the underpass and the tunnel. Nothing in the data fixes where tunnel cars go after the tunnel (exits are filled
+by assumed weights). Next step: constrain the tunnel's destination split (e.g. MTA "excluded roadway" share =
+trips that stay on West St/FDR; the rest into the grid or north on West St).
+
+**Previous (zoom requests 10 + 11 applied, rerouting off), midnight → noon:**
+
+| Demand | Waiting to enter at noon | Teleports | Mean time lost per trip |
+|---|---|---|---|
+| 50% | **0** | **1** | **90 s** |
+| 100% | 35,580 | 5,439 | 1,013 s |
+
+Fixes from the screenshots (`data/sumo/fixes/edges.edg.xml` + `connections.con.xml`, each commented):
+West St northbound just north of Battery Pl has 2 lanes, not 1 (Battery Pl westbound right-turn-only lane
+feeds its right lane, Battery Pl eastbound left turn its left lane); the tunnel exit joins West St southbound
+at Joseph P. Ward St with 2 lanes that get their own lanes (West St SB becomes 3 + 2 = 5 lanes, the tunnel
+lanes lead into the underpass). At 100% the network still saturates, starting at the tunnel / West St at
+Morris St; 50% is now a clean, data-shaped scenario for watching and for first controller experiments.
+
+**Isolation.** Runs from 00:00 to 09:00 (`data/sumo/demand/isolate/`), splitting the demand into
+through traffic and parking + internal trips, with and without rerouting, then following the first edge to
+slow down in a 15-min timeline. Findings, in order:
+
+1. Parking + internal trips alone at 100%: no problem (0 waiting). Through traffic alone breaks the network.
+2. Rerouting makes jams much worse (50% everything: 510 teleports without, 5,991 with).
+3. First seed: the tunnel ramp onto West St southbound overlapped West St's lanes and had to yield to
+   ~2,700 veh/h → own lane added (`connections.con.xml`). Small effect on its own.
+4. **Main seed: `--tls.join` merged the three Battery Pl / West St signals into one 125 s, 6-phase program**,
+   giving the West St surface lanes 8 s of green (~230 veh/h). They jammed from 04:15. Your screenshots show
+   separate signals, so they are now excluded from joining (`--tls.join-exclude`): that approach gets 114 s.
+
+| Run (00:00–09:00) | Before the Battery Pl split | After |
+|---|---|---|
+| Through only, 50% | 2,919 waiting, 1,012 teleports | **180 waiting, 89 teleports** |
+| Everything, 50% | 3,797 waiting, 1,571 teleports | **0 waiting, 44 teleports**, 112 s lost per trip |
+| Everything, 100% | 22,331 waiting, 7,237 teleports, 2,262 s lost | 16,102 waiting, 3,290 teleports, 350 s lost |
+
+At 100% the next seeds are (a) the tunnel → West St SB ramp, whose 3 lanes squeeze into the one added lane,
+and (b) a 1-lane connector on West St northbound just north of Battery Pl (OSM way 413203693), through which
+all northbound surface traffic funnels. Both need lane counts from imagery (zoom request 03 / 01).
+
+**Earlier round (bus lanes, Webster timing, lane fixes, boundary stubs, weave fix):**
+
+| Demand | Still waiting to enter at noon | Teleports | Mean time lost per trip |
+|---|---|---|---|
+| 50% | 11,682 | 5,991 | 1,244 s |
+| 100% | 38,459 | 10,680 | 1,536 s |
+
+The boundary stubs made 50% **worse** (it was flowing before): with real exits, routeSampler now places
+152k instead of 127k through vehicles, and West St traffic now passes the Albany St signal. Demand through
+the Battery Park Underpass matches the DOT count (1,455 vs ~1,450 veh/h at 07–08h), so the volume there is
+right; the collapse starts at about 06:15 on the FDR eastbound leaving the underpass and on West St
+northbound near Albany St. `weekday_morning.sumocfg` (50%) therefore no longer runs cleanly.
+
+Previous round, midnight → noon, weekday, with rerouting (signal fix + calibrated entries + no duplicate entries):
+
+| Demand | Still waiting to enter at noon | Teleports | Mean time lost per trip |
+|---|---|---|---|
+| 50% | 0 | 147 (134 "yield") | 117 s |
+| 100% | **25,934** | **6,828** | 945 s |
+
+Calibration lowered daily boundary inflow from 235,598 to 169,549 and routeSampler now reaches 92% of
+the counts and ~127k of the 159k through vehicles (was 61%). The full-demand gridlock is unchanged: the
+observed tunnel traffic (2,177 veh/h) backs up from the West St junctions just north of the tunnel exit
+(lane connections inside the tunnel are fine), so the remaining problem is junction geometry / lane use, which
+needs ground truth: see `docs/zoom_requests/` (one PNG per junction with the questions to answer).
+
+History:
+
+| Demand | Network | Still waiting to enter at noon | Teleports | Mean time lost per trip |
 |---|---|---|---|---|
-| 50% | 30,396 | 0 | 204 (174 "yield") | 108 s |
-| 100% | 34,254 | **26,538** | **6,613** | 911 s |
+| 50% | before signal fix | 0 | 204 (174 "yield") | 108 s |
+| 50% | after `fix_tls.py` | 0 | 174 (154 "yield") | 97 s |
+| 100% | before signal fix | **26,538** | **6,613** | 911 s |
+| 100% | after `fix_tls.py` | **27,360** | **7,173** | 937 s |
+
+The signal fix helps a little at 50% and not at 100%: at full demand the West St corridor simply gets more
+cars than it can carry, so the queue backs into the tunnel (#1) whatever the signals do.
 
 At 50% the network flows; at 100% it gridlocks from about 06:30. Where it breaks:
 
@@ -303,8 +531,12 @@ What would fix it (needs ground truth, e.g. Apple Maps satellite/Look Around scr
 3. **Which roads the tunnel connects to directly** (West St northbound, FDR via the underpass, Trinity Pl /
    Greenwich St?) — this changes where tunnel traffic can go.
 4. **Real signal timings** (NYC DOT does not publish them, but cycle length / phase order can be observed).
-5. **Lower per-lane rates** on West St / FDR if the junction fixes are not enough: through traffic is
-   currently probably over-estimated (section 6, item 4).
+5. ~~Lower per-lane rates on West St / FDR~~ Done, and the earlier guess was wrong: the DOT stations at the
+   Battery Park underpass show West St southbound is *higher* than assumed (3,539 vs 2,500 veh/h); the
+   overload came from counting the same entry three times.
+6. Unclear from the screenshots: whether the FDR underpass exit may turn right onto Morris St (the network
+   allows it), and lane-level turn arrows. Apple Maps' vector view does not show traffic lights or lane
+   arrows; Look Around / satellite views would.
 
 Two configs:
 
