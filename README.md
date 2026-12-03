@@ -425,6 +425,54 @@ upper bound on what is simulated. In total a weekday has ~151k vehicles: 140,452
 
 ---
 
+## 4b. Signal controller (step 4, `rl/`)
+
+The GNN controller works through an interface, `rl/contract.py`. `rl/sumo_env.py` presents the shared
+TraCI loop (`sim.control.Episode`, with `sim.rides.Fleet` bound for fleet scenarios) through it without
+changing the loop; `rl/fake_env.py` (2×3 grid, point queues) implements the same interface for fast tests.
+
+| File | Role |
+|---|---|
+| `rl/contract.py` | **Shared interface**: graph (lights, upstream→downstream edges, approaches, phases), observation, action mask, `reset(scenario_id, seed)` / `step(actions)`, variants, reward |
+| `rl/fake_env.py` | synthetic env implementing the contract |
+| `rl/sumo_env.py` | adapter for `sim.control.Episode`: 45 controlled signals as nodes, 114 signal-to-signal edges found by walking ≤ 4 road edges downstream, incoming lanes as approaches (≤ 11), cycle greens as phases (≤ 3); route channels from each vehicle's remaining route at free-flow speed (fleet = `fleet.assigned_vehicle_ids()`) |
+| `rl/baselines.py` | fixed cycle and max-pressure, acting only on the Observation |
+| `rl/model.py` | approach encoder → 2 edge-aware attention layers (separate forward / reverse relations) → per-phase actor scores + centralised critic; `use_graph=False` = no exchange between lights |
+| `rl/ppo.py` | shared-parameter PPO (joint log-prob = sum over lights), GAE, route-noise option |
+| `rl/train.py`, `rl/evaluate.py` | training (`runs/<name>/`) and evaluation on fixed seeds 0–9 (training uses seeds ≥ 1000) |
+| `tests/test_rl.py` | messages follow edge direction, mask applied before sampling, padding ignored, variants hide route channels, PPO update runs |
+
+Key conventions: action 0 = keep green / wait, action k = request green phase k−1; the environment runs
+yellow + all-red and minimum green, and during a transition only action 0 is legal. On SUMO, `Episode` only
+allows advancing to the next green of the cycle, so the mask unmasks just that phase and the adapter sends
+`ADVANCE`. Route channels are
+vehicles expected at each approach in 0–30, 30–60, 60–120 s, split fleet / background; `traffic` sees
+none, `fleet_routes` the fleet's, `all_routes` both. All variants have identical input sizes. Reward =
+−(fleet waiting + λ · background waiting) per interval.
+
+```bash
+.venv/bin/python -m pytest tests/test_rl.py -q
+.venv/bin/python -m rl.train --env fake --variant fleet_routes --iters 300
+.venv/bin/python -m rl.evaluate --policies fixed maxpressure runs/fake_fleet_routes_s0
+
+# SUMO (activate .venv so `sumo` is on PATH); training uses random 30-min windows in 06:30-10:00
+S=data/sumo/demand/scenarios/2026-03-18          # from python -m sim.rides prepare / calibrate
+python -m rl.train --env sumo --variant fleet_routes --scenarios $S --window-s 1800 --iters 200
+python -m rl.evaluate --env sumo --policies webster maxpressure runs/sumo_fleet_routes_s0 --scenarios $S --seeds 1
+```
+
+Adapter check: through `rl.evaluate --env sumo`, Webster and Olivier's max-pressure reproduce the step-2
+table exactly (393,281 and 350,030 stopped vehicle-seconds; 14,667 and 14,666 arrivals). Cost on SUMO:
+~7 s warm-up per episode, ~0.03 s per decision (traffic) to ~0.1 s (all routes, fleet scenario); a 5-min
+training episode takes ~20 s. No SUMO policy has been trained to convergence yet.
+
+First fake-env result (300 iterations ≈ 4 min each, **one training seed**, 10 eval seeds, mid demand,
+waiting in vehicle-hours): fixed cycle 10.3, max-pressure 4.7, GNN `traffic` 5.2, `fleet_routes` 5.1,
+`all_routes` 4.7, `fleet_routes` without graph 5.0. This only shows that the pipeline learns (fixed cycle →
+max-pressure level); differences between variants are within noise on a toy env and say nothing yet.
+
+---
+
 ## 5. Validation data held out
 
 * **Pearl St at Beekman St** (the only DOT count station in the map, 2024): compare simulated hourly counts.

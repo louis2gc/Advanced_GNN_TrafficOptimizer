@@ -8,3 +8,4 @@ data/raw/tlc/*_tripdata_*.parquet
 data/sumo/demand/
 __pycache__/
 docs/zoom_requests/
+runs/
