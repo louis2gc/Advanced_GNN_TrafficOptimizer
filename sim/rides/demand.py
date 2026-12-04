@@ -53,9 +53,11 @@ class Roads:
         self.exits = tuple(sorted(edge.getID() for edge in exits))
         self.spots = {}
         self.gate_profiles = {}
+        # Per-instance cache: a class-level @lru_cache keys on self and kept every Roads (and its whole
+        # sumolib net) alive, so repeated Fleet.open() calls during RL training grew memory without bound.
+        self.path = lru_cache(maxsize=32768)(self._path)
 
-    @lru_cache(maxsize=32768)
-    def path(self, first, last):
+    def _path(self, first, last):
         route, seconds = self.net.getFastestPath(self.net.getEdge(first), self.net.getEdge(last), vClass="passenger")
         return (tuple(edge.getID() for edge in route) if route else (), seconds)
 

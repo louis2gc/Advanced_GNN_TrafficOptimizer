@@ -89,11 +89,11 @@ def load_zones():
     shp = sorted(zdir.glob("**/*.shp"))[0]
     tr = Transformer.from_crs(2263, 4326, always_xy=True)
     zones = {}
-    r = shapefile.Reader(str(shp))
-    for s, rec in zip(r.shapes(), r.records()):
-        d = rec.as_dict()
-        g = shp_transform(shape(s.__geo_interface__), lambda xy: np.column_stack(tr.transform(xy[:, 0], xy[:, 1])))
-        zones[int(d["LocationID"])] = (g, d["borough"])
+    with shapefile.Reader(str(shp)) as r:     # closes the .shp/.shx/.dbf/.cpg handles (leaked once per Fleet.open)
+        for s, rec in zip(r.shapes(), r.records()):
+            d = rec.as_dict()
+            g = shp_transform(shape(s.__geo_interface__), lambda xy: np.column_stack(tr.transform(xy[:, 0], xy[:, 1])))
+            zones[int(d["LocationID"])] = (g, d["borough"])
     return zones
 
 

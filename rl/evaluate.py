@@ -4,7 +4,7 @@
   python -m rl.evaluate --policies runs/fake_fleet_routes_s0 --eta-noise 0.5     # noisy arrival estimates
   python -m rl.evaluate --env sumo --policies webster maxpressure runs/sumo_fleet_routes_s0 \
       --scenarios data/sumo/demand/scenarios/2026-03-18 --seeds 1
-A policy is a baseline name or a run directory from rl/train.py (greedy actions). Baselines: fake env
+A policy is a baseline name, a run directory from rl/train.py, or a checkpoint .pt file (greedy actions). Baselines: fake env
 `fixed`, `maxpressure` (rl/baselines.py); sumo `webster` (Episode without control) and `maxpressure`
 (Olivier's sim.signals.max_pressure).
 Writes one row per (policy, scenario, seed) to --out and prints means.
@@ -38,6 +38,8 @@ def main():
     ap.add_argument("--scenarios", nargs="+", default=None)
     ap.add_argument("--seeds", type=int, nargs="+", default=None, help="default: fake 0-9, sumo 1")
     ap.add_argument("--window-s", type=int, default=None, help="sumo: shorter evaluation windows")
+    ap.add_argument("--start", type=int, default=23400, help="sumo: control start, s after midnight")
+    ap.add_argument("--end", type=int, default=36000, help="sumo: control end")
     ap.add_argument("--lambda-bg", type=float, default=1.0)
     ap.add_argument("--eta-noise", type=float, default=0.0, help="lognormal sigma on route channels")
     ap.add_argument("--out", default="runs/eval.csv")
@@ -46,7 +48,7 @@ def main():
     sumo = a.env == "sumo"
     a.scenarios = a.scenarios or (["background"] if sumo else ["low", "mid", "high"])
     a.seeds = a.seeds or ([1] if sumo else EVAL_SEEDS)
-    kw = {"window_s": a.window_s} if sumo else {}
+    kw = {"window_s": a.window_s, "start": a.start, "end": a.end} if sumo else {}
     rows = []
     for p in a.policies:
         if sumo and p == "webster":
@@ -59,7 +61,8 @@ def main():
             env = make_env("fake")
             run = lambda sc, sd, env=env, fn=BASELINES[p]: run_baseline(env, fn, sc, sd, a.lambda_bg)
         else:
-            ck = torch.load(pathlib.Path(p) / "policy.pt", weights_only=False); args = ck["args"]
+            path = pathlib.Path(p); path = path if path.suffix == ".pt" else path / "policy.pt"
+            ck = torch.load(path, weights_only=False); args = ck["args"]
             env = make_env(a.env, args["variant"], **kw)
             pol = SignalPolicy(env.graph, d=args["hidden"], layers=args["layers"], use_graph=not args["no_graph"])
             pol.load_state_dict(ck["state"]); pol.eval()
@@ -68,7 +71,8 @@ def main():
                                                                      eta_noise=a.eta_noise, rng=rng)[1]
         for sc in a.scenarios:
             for sd in a.seeds:
-                rows.append(dict(policy=pathlib.Path(p).name, **run(sc, sd)))
+                name = pathlib.Path(p).name if not p.endswith(".pt") else f"{pathlib.Path(p).parents[1].name}/{pathlib.Path(p).stem}"
+                rows.append(dict(policy=name, **run(sc, sd)))
         if hasattr(env, "close"):
             env.close()
     df = pd.DataFrame(rows)

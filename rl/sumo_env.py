@@ -38,11 +38,17 @@ HORIZON_S = HORIZON_BINS_S[-1][1]
 
 class SumoSignalEnv:
     def __init__(self, variant="traffic", start=23400, end=36000, scale=0.5, interval=5, min_green=7,
-                 max_green=60, signal_ids=None, window_s=None, control_signals=True):
+                 max_green=60, signal_ids=None, window_s=None, control_signals=True, demand_range=None):
         """window_s: if set, each reset() runs a window of that length starting at a seed-dependent
         quarter hour in [start, end - window_s] (short training episodes). control_signals=False runs
-        Episode's Webster plans unchanged (only "keep" is legal)."""
+        Episode's Webster plans unchanged (only "keep" is legal).
+        demand_range=(lo, hi): background demand as a fraction of full demand, drawn uniformly per
+        reset() from the seed (e.g. (0.4, 0.6) instead of always 0.5). For fleet scenarios the drawn
+        fraction is relative to the scenario's prepared scale and only scales the background routes;
+        TLC fleet requests (inserted through TraCI) are unchanged. None = fixed scale."""
         self.variant, self.start, self.end, self.scale = variant, start, end, scale
+        self.demand_range = demand_range
+        self.demand = scale
         self.window_s, self.control_signals = window_s, control_signals
         self.kw = dict(interval=interval, min_green=min_green, max_green=max_green)
         self.net = sumolib.net.readNet(str(NET))
@@ -136,12 +142,23 @@ class SumoSignalEnv:
         self.close()
         if scenario_id == "background":
             config, scale, self.fleet = CONFIG, self.scale, None
+            base = self.scale
         else:
             from sim.rides.demand import load_manifest
             from sim.rides.fleet import Fleet
             scen = Path(scenario_id)
             config, scale = scen / "balanced.sumocfg", 1
-            self.fleet = Fleet.open(scen, load_manifest(scen / "requests.json"))
+            manifest = load_manifest(scen / "requests.json")
+            base = float(manifest[0]["scale"])
+            if manifest[0]["end"] < self.end:
+                raise ValueError(f"{scen} was prepared to {manifest[0]['end']} s but episodes run to {self.end} s; "
+                                 "prepare it with a later --end")
+            self.fleet = Fleet.open(scen, manifest)
+        self.demand = base
+        if self.demand_range:
+            # separate stream from the window choice so windows stay identical with and without scaling
+            self.demand = float(np.random.default_rng([seed, 7]).uniform(*self.demand_range))
+            scale = scale * self.demand / base
         start, end = self.start, self.end
         if self.window_s:
             start = int(np.random.default_rng(seed).choice(np.arange(self.start, self.end - self.window_s + 1, 900)))
@@ -174,6 +191,7 @@ class SumoSignalEnv:
             info["teleports"] = sum(info["teleports"].values())
             info["unfinished"] = sum(info["active_at_end"].values()) + info["pending_insertion_at_end"]
             info["throughput"] = sum(info["arrived"].values())
+            info["demand"] = self.demand
         return StepResult(self._convert(res.observation), wait_fleet, wait_bg, res.done, info)
 
     def sim_max_pressure(self, obs=None):

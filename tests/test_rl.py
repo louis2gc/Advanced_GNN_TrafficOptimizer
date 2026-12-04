@@ -108,3 +108,37 @@ def test_sumo_adapter_matches_episode():
         if res.done:
             break
     env.close()
+
+
+@needs_sumo
+def test_demand_range_draws_background_scale_per_seed():
+    from rl.sumo_env import SumoSignalEnv
+    env = SumoSignalEnv(variant="traffic", start=3600, end=3600 + 10, demand_range=(0.4, 0.6))
+    drawn = []
+    for seed in (1, 2, 1):
+        env.reset("background", seed)
+        scale = float(env.episode.command[env.episode.command.index("--scale") + 1])
+        assert 0.4 <= env.demand <= 0.6 and scale == env.demand   # background config: scale = fraction
+        drawn.append(env.demand)
+    env.close()
+    assert drawn[0] == drawn[2] and drawn[0] != drawn[1]          # reproducible per seed, varies across seeds
+
+
+# ---------------------------------------------------------------- training script
+def test_train_resume_and_checkpoints():
+    import csv, subprocess, sys
+    from rl.train import ROOT
+    name = "pytest_resume_tmp"; out = ROOT / "runs" / name
+    shutil.rmtree(out, ignore_errors=True)
+    cmd = [sys.executable, "-m", "rl.train", "--env", "fake", "--iters", "2", "--ckpt-every", "1", "--name", name]
+    try:
+        subprocess.run(cmd, cwd=ROOT, check=True, capture_output=True)
+        cmd[cmd.index("--iters") + 1] = "3"
+        res = subprocess.run(cmd + ["--resume"], cwd=ROOT, check=True, capture_output=True, text=True)
+        assert "resumed pytest_resume_tmp at iteration 2" in res.stdout
+        rows = list(csv.DictReader(open(out / "log.csv")))
+        assert [int(r["iter"]) for r in rows] == [0, 1, 2]
+        assert torch.load(out / "policy.pt", weights_only=False)["iter"] == 2
+        assert sorted(p.name for p in (out / "ckpt").iterdir()) == [f"policy_{i:05d}.pt" for i in (1, 2, 3)]
+    finally:
+        shutil.rmtree(out, ignore_errors=True)

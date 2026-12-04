@@ -44,7 +44,8 @@ Colours: **grey = through traffic, blue = cars that park, green = internal trips
 | `data/map.osm` | OpenStreetMap export, bbox 40.70036–40.70986 N, 74.02099–74.00236 W |
 | `data/raw/` | downloaded DOT / MTA / TLC data (2026 TLC monthly files are git-ignored) |
 | `data/sumo/` | network, configs, hand fixes; `data/sumo/demand/` = generated demand and scenarios (git-ignored) |
-| `scripts/` | data download + network build |
+| `scripts/` | data download + network build; `scripts/sherlock/` = Slurm jobs for Stanford Sherlock (section 4c) |
+| `data/splits/` | train / validation / test weekdays for step 4 (Jan–Apr / May / Jun 2026, holidays removed) |
 | `sim/build_demand.py`, `sim/demand/` | background-demand pipeline (`targets`, `parking`, `internal`, `through`, `common`) |
 | `sim/control.py` | common TraCI episode, Webster and max-pressure runs, and metrics |
 | `sim/signals.py` | legal signal transitions and the max-pressure policy |
@@ -458,21 +459,82 @@ none, `fleet_routes` the fleet's, `all_routes` both. All variants have identical
 .venv/bin/python -m rl.train --env fake --variant fleet_routes --iters 300
 .venv/bin/python -m rl.evaluate --policies fixed maxpressure runs/fake_fleet_routes_s0
 
-# SUMO (activate .venv so `sumo` is on PATH); training uses random 30-min windows in 06:30-10:00
-S=data/sumo/demand/scenarios/2026-03-18          # from python -m sim.rides prepare / calibrate
-python -m rl.train --env sumo --variant fleet_routes --scenarios $S --window-s 1800 --iters 200
-python -m rl.evaluate --env sumo --policies webster maxpressure runs/sumo_fleet_routes_s0 --scenarios $S --seeds 1
+# SUMO (activate .venv so `sumo` is on PATH); training uses random 30-min windows in [--start, --end]
+# (default 06:30-10:00). Whole-day training needs scenarios prepared with --end 86400.
+S=data/sumo/demand/scenarios/2026-03-18          # from python -m sim.rides prepare --end 86400 / calibrate
+python -m rl.train --env sumo --variant fleet_routes --scenarios $S --window-s 1800 --start 0 --end 86400 \
+    --demand-range 0.4 0.6 --iters 200 --ckpt-every 50 --resume
+python -m rl.evaluate --env sumo --policies webster maxpressure runs/sumo_fleet_routes_s0 \
+    runs/sumo_fleet_routes_s0/ckpt/policy_00100.pt --scenarios $S --seeds 1 --window-s 1800 --start 0 --end 86400
 ```
+
+Training options added for the multi-day runs:
+
+* `--start/--end` (both `rl.train` and `rl.evaluate`): range the 30-min windows are drawn from, in seconds
+  after midnight (quarter-hour starts). The adapter refuses a fleet scenario prepared to an earlier `--end`
+  than the episode needs (it would have no fleet requests after that time).
+* `--demand-range LO HI`: background demand fraction drawn uniformly per episode from the episode seed
+  (window choice unchanged). For fleet scenarios it is relative to the prepared scale (0.5) and only scales
+  the background routes through SUMO `--scale`; the TLC fleet requests are inserted through TraCI and stay as
+  sampled. The drawn value is logged as `demand` in `log.csv`. Evaluation keeps the fixed prepared scale.
+* `--ckpt-every N` keeps `runs/<name>/ckpt/policy_<iter>.pt` for checkpoint selection on validation days;
+  `rl.evaluate` accepts these `.pt` files as policies.
+* `--resume`: `policy.pt` now also stores the optimiser, iteration and sampler state, so a run that hit a
+  time limit continues where it stopped (appending to `log.csv`).
+
+**Days.** `data/splits/` holds 83 training weekdays (Jan–Apr 2026), 20 validation (May: λ, checkpoints)
+and 21 test (June: final table only); 1 Jan, 19 Jan, 16 Feb, 25 May and 19 Jun are removed. More days cost
+nothing in training time (it depends on iterations, not days) but add little variety on their own: the
+background is one median weekday, so only the ~10k TLC requests per day differ. The per-episode demand draw
+adds background variety; per-day background volumes from MTA hourly counts are the next step if test
+results look too good, and `--surge` scenarios can serve as unseen conditions.
+
+**Memory fix.** `Roads.path` used a class-level `@lru_cache`, which keys on `self` and kept every `Roads`
+(with its whole sumolib network) alive, and `load_zones` never closed its shapefile. Because the adapter
+calls `Fleet.open` at every reset, a training process grew by ~7.5 MB per episode and was OOM-killed at
+8 GB after ~240 iterations. The cache is now per instance and the shapefile is closed (route results unchanged).
 
 Adapter check: through `rl.evaluate --env sumo`, Webster and Olivier's max-pressure reproduce the step-2
 table exactly (393,281 and 350,030 stopped vehicle-seconds; 14,667 and 14,666 arrivals). Cost on SUMO:
 ~7 s warm-up per episode, ~0.03 s per decision (traffic) to ~0.1 s (all routes, fleet scenario); a 5-min
-training episode takes ~20 s. No SUMO policy has been trained to convergence yet.
+training episode takes ~20 s. Whole-day 30-min episodes take 1–3 min (the Webster warm-up from midnight
+grows with the window start). No SUMO policy has been trained to convergence yet; the first multi-day runs
+are described in section 4c.
 
 First fake-env result (300 iterations ≈ 4 min each, **one training seed**, 10 eval seeds, mid demand,
 waiting in vehicle-hours): fixed cycle 10.3, max-pressure 4.7, GNN `traffic` 5.2, `fleet_routes` 5.1,
 `all_routes` 4.7, `fleet_routes` without graph 5.0. This only shows that the pipeline learns (fixed cycle →
 max-pressure level); differences between variants are within noise on a toy env and say nothing yet.
+
+### 4c. Running on Stanford Sherlock (`scripts/sherlock/`)
+
+Login nodes are only for editing and submitting; everything below runs as Slurm jobs, submitted **from the
+repository root**. Generated data (`data/sumo/demand`, `runs`) live on `$GROUP_SCRATCH/$USER/traffic` and are
+symlinked into the repo (scratch is purged after 90 days without modification: everything there is
+regenerable, and `train.sbatch` copies finished runs to `$GROUP_HOME/$USER/results`).
+
+```bash
+bash scripts/sherlock/setup_dirs.sh                 # scratch dirs + symlinks (login node, once)
+a=$(sbatch --parsable scripts/sherlock/install_env.sbatch)              # conda env in $GROUP_HOME/$USER/envs/traffic
+b=$(sbatch --parsable --dependency=afterok:$a scripts/sherlock/smoke_test.sbatch)   # one day end to end, ~11 min
+c=$(sbatch --parsable --dependency=afterok:$b scripts/sherlock/prep_month.sbatch)   # 124 whole-day scenarios, ~1.5 h
+ITERS=1000 sbatch --dependency=afterok:$c scripts/sherlock/train.sbatch            # 4 variants; resubmit to continue
+```
+
+* **Environment.** Sherlock has glibc 2.17 and no SUMO module. `install_env.sbatch` takes the scientific
+  stack from conda-forge (pip would build pyarrow from source), torch 2.5.1 CPU (the last manylinux2014
+  wheel) and `eclipse-sumo` 1.28.0 (manylinux2014 wheel, the version the tables above were measured with),
+  plus `xorg-libxrender` and `libgl`, which the `sumo` binary links. `env.sh` puts the env's `lib/` on
+  `LD_LIBRARY_PATH`; that shadows the system libcurl, so downloads run under `env -u LD_LIBRARY_PATH`.
+* **Smoke test (3 Dec 2026, 2026-03-18).** 9/9 tests; background build 53 s; whole-day prepare 7 s +
+  calibrate 2 min 11 s (10,689 requests, 10,647 fleet insertions, all matched); 2 PPO iterations 52–116 s
+  each. A whole day at **60%** background (`--scale 1.2` on `balanced.sumocfg`) inserted 77,963 vehicles,
+  0 waiting to enter at the end, mean waiting time 27 s, so the top of the demand range does not gridlock.
+* **Training runs** (`train.sbatch`, one array task per variant, 2 CPUs / 8 GB each): `big_traffic`,
+  `big_fleet_routes`, `big_all_routes`, `big_fleet_routes_nograph`; 83 training days, whole-day windows,
+  demand 0.4–0.6, 2 episodes per iteration, checkpoints every 50 iterations. On Sherlock an iteration takes
+  ~4–5 min, so 1,000 iterations need about two 48 h jobs (`--resume`). The first submission was restarted at
+  iterations 203–238 after the memory fix (4b).
 
 ---
 
@@ -518,7 +580,8 @@ data/sumo/background_weekday.sumocfg --scale S --end E --duration-log.statistics
 | 100% | 00:00–12:00 | 60,884 | 0 | 33 (28 yield, 4 jam, 1 collision) | 60 s | 100 s |
 | 100% | full day | 123,342 | 27,868 | 7,854 (4,520 jam, 2,863 yield, 468 wrong lane) | 325 s | 369 s |
 
-* **50% is clean for the whole day** and is the scenario to use for controller experiments now.
+* **50% is clean for the whole day** and is the scenario to use for controller experiments now. With the TLC
+  fleet balanced in, 60% background is also clean for the whole day (section 4c), so RL training draws 40–60%.
 * **100% works until ~15:00**, then West St southbound collapses (below). The 100% morning view
   (`weekday_morning.sumocfg`, 06:30–10:00) is fine.
 * Every table further down is **history**: each is from the round it describes, on an older network or
