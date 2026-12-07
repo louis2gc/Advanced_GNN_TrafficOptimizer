@@ -167,7 +167,14 @@ class SumoSignalEnv:
                                control_signals=self.control_signals, **self.kw)
         if self.fleet is not None:
             self.fleet.bind(self.episode)
-        obs = self.episode.reset()
+        for attempt in range(3):              # a SUMO start that never opens its port should not end training
+            try:
+                obs = self.episode.reset()
+                break
+            except traci.FatalTraCIError as e:
+                if attempt == 2:
+                    raise
+                print(f"SUMO start failed ({e}); retrying reset", flush=True)
         if self.control_signals and sorted(self.episode.controlled) != self.ids:
             raise RuntimeError("Episode controls a different set of signals than the graph")
         return self._convert(obs)

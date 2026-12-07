@@ -14,6 +14,8 @@ if [ "${TRAFFIC_NO_ACTIVATE:-0}" != 1 ]; then
   # The eclipse-sumo binary links libXrender/libGL, which the env provides but the compute nodes lack.
   # This shadows the system libcurl, so downloads run under `env -u LD_LIBRARY_PATH`.
   export LD_LIBRARY_PATH=$CONDA_PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+  # run the sumo binaries directly instead of the pip Python launcher (one interpreter start per episode on NFS)
+  export PATH=$(python -c "import sumo, os; print(os.path.join(sumo.SUMO_HOME, 'bin'))"):$PATH
   cd "$REPO"
   echo "host $(hostname) job ${SLURM_JOB_ID:-none} commit $(git rev-parse --short HEAD) $(sumo --version | head -1) torch $(python -c 'import torch;print(torch.__version__)')"
 fi

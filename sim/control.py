@@ -67,7 +67,9 @@ class Episode:
     def reset(self):
         self.close()
         label = str(uuid4())
-        traci.start(self.command, label=label, doSwitch=False)
+        # 300 one-second connection retries (traci default 60): on a busy shared filesystem SUMO can take
+        # over a minute to load its inputs and open the port.
+        traci.start(self.command, label=label, doSwitch=False, numRetries=300)
         self.connection = connection = traci.getConnection(label)
         try:
             self.time = int(connection.simulation.getTime())
