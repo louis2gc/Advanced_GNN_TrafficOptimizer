@@ -16,9 +16,8 @@ def main():
     fig, ax = plt.subplots(figsize=(8.5, 5.6))
     fr = ch["fleet_routes"]
     top = titles(fig, f"Both groups gain: fleet_routes cuts fleet waits {-fr[0]:.0f}%, background {-fr[1]:.0f}%",
-                 "Normal June days, mean stopped time per 30-min episode (veh-h), 84 episodes.\n"
-                 "Right of each bar: total, then (fleet / background) change vs Webster's means.")
-    fig.subplots_adjust(top=top - 0.07, bottom=0.11, left=0.27, right=0.97)
+                 "Normal June days, mean stopped time per 30-min episode (veh-h); total right of each bar.")
+    fig.subplots_adjust(top=top - 0.08, bottom=0.11, left=0.27, right=0.97)
     y = np.arange(len(ORDER))[::-1]
     for yi, p in zip(y, ORDER):
         ax.barh(yi, f[p], height=0.6, color=FLEET, label="fleet (ride-hailing)" if p == "webster" else None)
@@ -26,12 +25,12 @@ def main():
                 label="background" if p == "webster" else None)
         ax.text(f[p] / 2, yi, f"{f[p]:.1f}", ha="center", va="center", color="white", fontsize=12.5)
         ax.text(f[p] + b[p] / 2, yi, f"{b[p]:.1f}", ha="center", va="center", color=INK, fontsize=12.5)
-        lab = f"{f[p] + b[p]:.1f}" if p == "webster" else f"{f[p] + b[p]:.1f}   ({ch[p][0]:+.0f}% / {ch[p][1]:+.0f}%)"
+        lab = f"{f[p] + b[p]:.1f}"
         ax.text(f[p] + b[p] + 0.4, yi, lab, ha="left", va="center", color=INK2, fontsize=12.5)
     ax.set_yticks(y, [LABEL[p] for p in ORDER])
     ax.tick_params(axis="y", length=0)
     ax.grid(axis="y", visible=False)
-    ax.set_xlim(0, 42)
+    ax.set_xlim(0, 34)
     ax.set_xlabel("Stopped time (veh-h)")
     ax.legend(loc="lower left", bbox_to_anchor=(0, 0.99), ncol=2, handlelength=1.2, borderaxespad=0)
     save(fig, "fig06_who_gains.png")

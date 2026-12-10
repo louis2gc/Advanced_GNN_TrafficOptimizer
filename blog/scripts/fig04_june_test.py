@@ -23,17 +23,18 @@ def bars(rows):
     fig, axes = plt.subplots(2, 2, figsize=(9, 7.6), sharex=True, sharey=True)
     fp = {c: rows[c, "fleet_routes"]["pct"] for c in CONDITIONS}
     top = titles(fig, f"Route-aware control cuts stopped time ~{-fp['normal']:.0f}%, but fails in a 6x surge",
-                 "June test, change in total stopped time vs Webster (mean per-episode %, +/- 1 paired SE).\n"
-                 "84 paired episodes per condition (21 days x 4 windows). Negative = less waiting.")
+                 "June test, change in total stopped time vs Webster (mean per-episode %).\n"
+                 "84 paired episodes per condition. Error bars: \u00b11 paired SE. Negative = less waiting.")
     fig.subplots_adjust(top=top - 0.045, bottom=0.09, left=0.22, right=0.98, hspace=0.3, wspace=0.08)
     y = np.arange(len(POLS))[::-1]
     for ax, c in zip(axes.flat, CONDITIONS):
         ax.axvline(0, color=INK2, lw=1.2)
         for yi, p in zip(y, POLS):
             r = rows[c, p]
-            ax.barh(yi, r["pct"], height=0.62, color=COLOR[p], xerr=r["pct_se"], ecolor=INK, capsize=0,
-                    error_kw=dict(lw=1.3))
-            x = r["pct"] + np.sign(r["pct"]) * (r["pct_se"] + 1.5)
+            ax.barh(yi, r["pct"], height=0.62, color=COLOR[p], zorder=2)
+            ax.errorbar(r["pct"], yi, xerr=r["pct_se"], fmt="none", ecolor=INK, elinewidth=1.8, capsize=6,
+                        capthick=1.8, zorder=4)
+            x = r["pct"] + np.sign(r["pct"]) * (r["pct_se"] + 3.0)
             ax.text(x, yi, f"{r['pct']:+.0f}%", va="center", ha="left" if r["pct"] > 0 else "right",
                     fontsize=12.5, color=INK)
         ax.set_title(COND_LABEL[c], loc="left", fontsize=14.5, color=INK, pad=6)
@@ -42,7 +43,7 @@ def bars(rows):
         ax.tick_params(axis="y", length=0)
     for ax in axes[1]:
         ax.set_xlabel("vs Webster (%)")
-    axes[0, 0].set_xlim(-68, 45)
+    axes[0, 0].set_xlim(-72, 50)
     save(fig, "fig04_june_test.png")
 
 

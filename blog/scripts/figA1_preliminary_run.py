@@ -1,4 +1,4 @@
-"""Fig 1: matched round-1 training curves (Adam, lambda=1, seed 0, identical episode sequence)."""
+"""Fig A1 (appendix): preliminary run, all four controllers with Adam, lambda=1, seed 0, identical episode sequence."""
 import matplotlib.pyplot as plt
 from common import COLOR, INK2, LABEL, MUTED, load_log, save, style, titles
 
@@ -19,7 +19,7 @@ def main():
     hi = max(last[v] for v in RUNS if v != "traffic")
 
     fig, (ax, bx) = plt.subplots(2, 1, figsize=(8, 8.2), sharex=True, gridspec_kw={"height_ratios": [1.6, 1]})
-    top = titles(fig, f"Seeing routes cuts training stopped time from {last['traffic']:.0f} to ~{(lo + hi) / 2:.1f} veh-h",
+    top = titles(fig, f"Preliminary run (Adam, \u03bb=1): routes cut {last['traffic']:.0f} to ~{(lo + hi) / 2:.1f} veh-h",
                  f"Total stopped time per 30-min training episode (vehicle-hours). Bold: {WIN}-iteration\n"
                  "rolling mean; faint: mean of the 16 episodes per iteration. All runs saw the same episodes.")
     fig.subplots_adjust(top=top, bottom=0.08, left=0.1, right=0.97, hspace=0.12)
@@ -48,7 +48,7 @@ def main():
     bx.text(0.99, 0.80, "paired difference from traffic, same episodes", transform=bx.transAxes, color=MUTED,
             fontsize=12, ha="right")
     bx.set_xlim(0, end + 2)
-    save(fig, "fig01_training_curves.png")
+    save(fig, "figA1_preliminary_run.png")
 
 
 if __name__ == "__main__":

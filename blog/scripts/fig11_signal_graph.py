@@ -9,6 +9,7 @@ import xml.etree.ElementTree as ET
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.collections import LineCollection
+from matplotlib.lines import Line2D
 from matplotlib.patches import FancyArrowPatch
 from common import AXIS, COLOR, INK, INK2, ROOT, SURFACE, save, style, titles
 
@@ -47,9 +48,7 @@ def main():
     isolated = int((deg == 0).sum())
 
     fig, ax = plt.subplots(figsize=(9, 8.6))
-    top = titles(fig, f"The GNN's graph: {len(nodes)} signals, {len(edges)} directed links",
-                 "Node = a controlled signal. Arrow i -> j: traffic leaving i reaches an approach of j\n"
-                 "within 4 road segments without crossing another signal. Gray: SUMO road network.")
+    top = titles(fig, f"The GNN's graph: {len(nodes)} signals, {len(edges)} directed links")
     fig.subplots_adjust(top=top, bottom=0.01, left=0.01, right=0.99)
     ax.add_collection(LineCollection(road_shapes(), colors=AXIS, linewidths=0.7, zorder=1))
     for e in edges:
@@ -63,14 +62,30 @@ def main():
     ax.set_xlim(xy[:, 0].min() - pad, xy[:, 0].max() + pad)
     ax.set_ylim(xy[:, 1].min() - pad - 170, xy[:, 1].max() + pad)
     ax.axis("off")
-    ax.text(0.02, 0.02, f"{n_bidir} two-way pairs, {len(edges) - 2 * n_bidir} one-way links"
-            + (f"\n{isolated} signal has no signal neighbour" if isolated == 1 else
-               f"\n{isolated} signals have no signal neighbour" if isolated else "")
-            + "\nMean degree (in + out): " + f"{deg.mean():.1f}",
-            transform=ax.transAxes, color=INK2, fontsize=12.5, va="bottom",
-            bbox=dict(facecolor=SURFACE, edgecolor="none", pad=3))
-    ax.text(0.98, 0.02, "Lower Manhattan\n(north is up)", transform=ax.transAxes, ha="right", va="bottom",
-            color=INK, fontsize=12.5)
+
+    # legend: real symbols instead of a subtitle
+    handles = [
+        Line2D([], [], ls="none", marker="o", ms=10, color=NODE, mec=SURFACE, mew=1.5),
+        Line2D([], [], color=INK2, lw=1.3),
+        Line2D([], [], color=AXIS, lw=1.6),
+    ]
+    labels = ["controlled signal (node)", "traffic from i reaches j within 4 road segments (edge)",
+              "SUMO road network"]
+    leg = ax.legend(handles, labels, loc="lower left", bbox_to_anchor=(0.0, 0.0), fontsize=12.5,
+                    handlelength=2.2, borderaxespad=0.4, frameon=True, facecolor=SURFACE, edgecolor="none")
+    # put an arrow head on the edge legend line
+    arrow_line = leg.get_lines()[1]
+    arrow_line.set_marker(">"); arrow_line.set_markevery([1]); arrow_line.set_markersize(7)
+    arrow_line.set_markerfacecolor(INK2); arrow_line.set_markeredgecolor(INK2)
+
+    # minimalist north arrow + place label, bottom right
+    cx = 0.89
+    ax.annotate("", xy=(cx, 0.115), xytext=(cx, 0.06), xycoords="axes fraction",
+                arrowprops=dict(arrowstyle="-|>", color=INK, lw=1.6, mutation_scale=14))
+    ax.text(cx, 0.12, "N", transform=ax.transAxes, ha="center", va="bottom", color=INK, fontsize=13,
+            fontweight="bold")
+    ax.text(cx, 0.045, "Lower Manhattan", transform=ax.transAxes, ha="center", va="top", color=INK,
+            fontsize=12.5)
     save(fig, "fig11_signal_graph.png")
     print(f"  nodes {len(nodes)} edges {len(edges)} two-way pairs {n_bidir} isolated {isolated} "
           f"mean deg {deg.mean():.2f} max deg {deg.max()}")
