@@ -2,7 +2,7 @@
 
 By [Names]. Stanford CS224W final project.
 
-Blog post: TODO link
+Blog post: Medium draft (TODO link). Markdown source with all figures: [`blog/blog.md`](blog/blog.md)
 
 **Question.** Ride-hailing platforms know where their vehicles are going before they get there. Does giving a
 graph neural network traffic-signal controller this route information improve signal control beyond what it
