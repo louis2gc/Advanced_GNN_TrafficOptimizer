@@ -8,9 +8,9 @@
 #SBATCH --output=runs/logs/%x-%A_%a.out
 # PPO on the Jan-Apr training weekdays (data/splits/train.txt), 30-min windows anywhere in 00:00-24:00,
 # background demand drawn in [0.4, 0.6] per episode. One array task per variant. ~4-5 min per iteration on
-# Sherlock, so 1000 iterations exceed the 48 h limit: resubmit the same command and each run continues (--resume).
-#   ITERS=1000 sbatch scripts/sherlock/train.sbatch
-source scripts/sherlock/env.sh
+# the cluster, so 1000 iterations exceed the 48 h limit: resubmit the same command and each run continues (--resume).
+#   ITERS=1000 sbatch scripts/cluster/train.sbatch
+source scripts/cluster/env.sh
 ITERS=${ITERS:-1000}
 VARIANTS=(traffic fleet_routes all_routes fleet_routes)
 EXTRA=("" "" "" "--no-graph")

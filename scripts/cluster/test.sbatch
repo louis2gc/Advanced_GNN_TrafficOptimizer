@@ -7,8 +7,8 @@
 #SBATCH --output=runs/logs/%x-%A_%a.out
 # June test (rl/validate.py --days data/splits/test.txt): one array task per (policy, condition).
 # $POLICIES lists one policy per line; tasks = n_policies x 4 conditions.
-#   POLICIES=runs/test/policies.txt sbatch --array=0-23 scripts/sherlock/test.sbatch
-source scripts/sherlock/env.sh
+#   POLICIES=runs/test/policies.txt sbatch --array=0-23 scripts/cluster/test.sbatch
+source scripts/cluster/env.sh
 export PYTHONPATH=$PWD
 CONDITIONS=(normal train_event heldout_event surge)
 DAYS=${DAYS:-data/splits/test.txt}

@@ -409,7 +409,7 @@ data/sumo/background_weekday.sumocfg --scale S --end E --duration-log.statistics
 | 100% | full day | 123,342 | 27,868 | 7,854 (4,520 jam, 2,863 yield, 468 wrong lane) | 325 s | 369 s |
 
 * **50% is clean for the whole day** and was the scenario used for the first controller experiments; the final experiments use the cruise fleet (section 4) at the same total load. With the TLC
-  fleet balanced in, 60% background is also clean for the whole day (Sherlock smoke test, [development_log.md](development_log.md)), so the first RL runs drew 40–60%.
+  fleet balanced in, 60% background is also clean for the whole day (cluster smoke test, [development_log.md](development_log.md)), so the first RL runs drew 40–60%.
 * **100% works until ~15:00**, then West St southbound collapses (see [development_log.md](development_log.md)). The 100% morning view
   (`weekday_morning.sumocfg`, 06:30–10:00) is fine.
 

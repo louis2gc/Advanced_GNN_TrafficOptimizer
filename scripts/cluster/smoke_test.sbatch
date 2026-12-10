@@ -7,7 +7,7 @@
 #SBATCH --output=runs/logs/%x-%j.out
 # End-to-end check on one day (~11 min): background demand, tests, whole-day fleet scenario, 2 PPO iterations,
 # evaluation, and a whole-day run at 60% background demand (top of the training range).
-source scripts/sherlock/env.sh
+source scripts/cluster/env.sh
 set -x
 [ -f $TLC/fhvhv_tripdata_2026-03.parquet ] || env -u LD_LIBRARY_PATH bash scripts/download_tlc.sh $TLC 2026-03
 [ -f data/sumo/demand/through.rou.xml ] || time python -m sim.build_demand --day weekday

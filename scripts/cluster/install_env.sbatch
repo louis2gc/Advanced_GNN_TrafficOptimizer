@@ -5,9 +5,9 @@
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=8G
 #SBATCH --output=runs/logs/%x-%j.out
-# Conda env for SUMO + PyTorch on Sherlock (glibc 2.17): scientific stack from conda-forge (pip would build
+# Conda env for SUMO + PyTorch on the cluster (glibc 2.17): scientific stack from conda-forge (pip would build
 # pyarrow from source), torch 2.5.1 CPU (last manylinux2014 wheel), eclipse-sumo 1.28.0 (manylinux2014 wheel).
-TRAFFIC_NO_ACTIVATE=1 source scripts/sherlock/env.sh
+TRAFFIC_NO_ACTIVATE=1 source scripts/cluster/env.sh
 export CONDA_PKGS_DIRS=$SCRATCH/.cache/conda-pkgs
 source ~/miniforge3/etc/profile.d/conda.sh
 [ -d "$TRAFFIC_ENV" ] || conda create -y -p "$TRAFFIC_ENV" python=3.11 pip

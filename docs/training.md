@@ -1,6 +1,6 @@
 # Signal controller, training and evaluation
 
-The GNN controller (`rl/`), the baselines, PPO training, the Stanford Sherlock jobs, May validation and the
+The GNN controller (`rl/`), the baselines, PPO training, the cluster jobs, May validation and the
 June test. Back to the [README](../README.md); the scenario itself is described in [simulation.md](simulation.md).
 
 ## 1. Shared TraCI loop and baselines (`sim/control.py`, `sim/signals.py`)
@@ -121,12 +121,12 @@ iteration depending on the node, ~4–6 h for 175–300 iterations instead of da
 (lights × 5 s), λ = `--lambda-bg`.
 
 ```bash
-sbatch scripts/sherlock/prep_cruise.sbatch                  # 124 days: prepare + snapshots (62-task array)
-ITERS=300 sbatch scripts/sherlock/train_cruise.sbatch       # 4 variants, Adam, λ = 1
-ITERS=200 sbatch scripts/sherlock/train_lambda.sbatch       # fleet_routes, AdamW, λ = 0.5 / 1 / 2
-ITERS=175 sbatch scripts/sherlock/train_final.sbatch        # other variants with the chosen setting
-POLICIES=list.txt sbatch --array=0-N scripts/sherlock/validate.sbatch   # May validation, one policy per task
-POLICIES=list.txt sbatch --array=0-23 scripts/sherlock/test.sbatch     # June test, policy x condition
+sbatch scripts/cluster/prep_cruise.sbatch                  # 124 days: prepare + snapshots (62-task array)
+ITERS=300 sbatch scripts/cluster/train_cruise.sbatch       # 4 variants, Adam, λ = 1
+ITERS=200 sbatch scripts/cluster/train_lambda.sbatch       # fleet_routes, AdamW, λ = 0.5 / 1 / 2
+ITERS=175 sbatch scripts/cluster/train_final.sbatch        # other variants with the chosen setting
+POLICIES=list.txt sbatch --array=0-N scripts/cluster/validate.sbatch   # May validation, one policy per task
+POLICIES=list.txt sbatch --array=0-23 scripts/cluster/test.sbatch     # June test, policy x condition
 ```
 
 **Validation (May, `rl/validate.py`).** 20 days × 4 windows (08:00, 12:30, 17:30, 22:00) × {no event,
@@ -180,7 +180,7 @@ To re-run the test from the committed models (after `prep_cruise.sbatch` has bui
 ```bash
 for r in lam_adamw_2 final_traffic final_all_routes final_fleet_routes_nograph; do
   mkdir -p runs/$r/ckpt && cp results/cruise/runs/$r/policy_00175.pt runs/$r/ckpt/; done
-POLICIES=results/cruise/policies/test.txt sbatch --array=0-23 scripts/sherlock/test.sbatch
+POLICIES=results/cruise/policies/test.txt sbatch --array=0-23 scripts/cluster/test.sbatch
 ```
 
 Retraining uses the scripts above with seed 0 (episode seeds, SUMO and PPO are seeded). Results are not
@@ -188,7 +188,7 @@ guaranteed bit for bit (multithreaded PyTorch updates), and the `cruise_*` runs 
 snapshot `repair`, when ~1 in 16 episodes failed to load and was skipped, so retraining them today gives a
 slightly different run.
 
-## 4. Running on Stanford Sherlock (`scripts/sherlock/`)
+## 4. Running on a CPU cluster (`scripts/cluster/`)
 
 Login nodes are only for editing and submitting; everything below runs as Slurm jobs, submitted **from the
 repository root**. Generated data (`data/sumo/demand`, `runs`) live on `$GROUP_SCRATCH/$USER/traffic` and are
@@ -196,14 +196,14 @@ symlinked into the repo (scratch is purged after 90 days without modification: e
 regenerable, and `train.sbatch` copies finished runs to `$GROUP_HOME/$USER/results`).
 
 ```bash
-bash scripts/sherlock/setup_dirs.sh                 # scratch dirs + symlinks (login node, once)
-a=$(sbatch --parsable scripts/sherlock/install_env.sbatch)              # conda env in $GROUP_HOME/$USER/envs/traffic
-b=$(sbatch --parsable --dependency=afterok:$a scripts/sherlock/smoke_test.sbatch)   # one day end to end, ~11 min
-c=$(sbatch --parsable --dependency=afterok:$b scripts/sherlock/prep_month.sbatch)   # 124 whole-day scenarios, ~1.5 h
-ITERS=1000 sbatch --dependency=afterok:$c scripts/sherlock/train.sbatch            # 4 variants; resubmit to continue
+bash scripts/cluster/setup_dirs.sh                 # scratch dirs + symlinks (login node, once)
+a=$(sbatch --parsable scripts/cluster/install_env.sbatch)              # conda env in $GROUP_HOME/$USER/envs/traffic
+b=$(sbatch --parsable --dependency=afterok:$a scripts/cluster/smoke_test.sbatch)   # one day end to end, ~11 min
+c=$(sbatch --parsable --dependency=afterok:$b scripts/cluster/prep_month.sbatch)   # 124 whole-day scenarios, ~1.5 h
+ITERS=1000 sbatch --dependency=afterok:$c scripts/cluster/train.sbatch            # 4 variants; resubmit to continue
 ```
 
-* **Environment.** Sherlock has glibc 2.17 and no SUMO module. `install_env.sbatch` takes the scientific
+* **Environment.** The cluster has glibc 2.17 and no SUMO module. `install_env.sbatch` takes the scientific
   stack from conda-forge (pip would build pyarrow from source), torch 2.5.1 CPU (the last manylinux2014
   wheel) and `eclipse-sumo` 1.28.0 (manylinux2014 wheel, the version all results were measured with),
   plus `xorg-libxrender` and `libgl`, which the `sumo` binary links. `env.sh` puts the env's `lib/` on
@@ -220,5 +220,5 @@ ITERS=1000 sbatch --dependency=afterok:$c scripts/sherlock/train.sbatch         
 | `train_final.sbatch` | yes | `final_*` runs (other variants, AdamW, λ = 2) |
 | `validate.sbatch`, `test.sbatch` | yes | May validation, June test |
 | `smoke_test.sbatch` | no | one-day end-to-end check on the per-trip fleet scenario |
-| `prep_month.sbatch` | partly | **historical**: per-trip fleet scenarios for the `big_*` runs; still a convenient way to download the 2026 TLC monthly files on Sherlock |
+| `prep_month.sbatch` | partly | **historical**: per-trip fleet scenarios for the `big_*` runs; still a convenient way to download the 2026 TLC monthly files on the cluster |
 | `train.sbatch` | no | **historical**: the earlier `big_*` runs (per-trip fleet, ~12–17% ride-hailing), superseded by the cruise runs; their results are not in the repo |

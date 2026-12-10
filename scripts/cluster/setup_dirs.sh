@@ -1,6 +1,6 @@
 #!/bin/bash
 # One-time, on a login node: put generated demand and training runs on scratch and link them into the repo.
-#   bash scripts/sherlock/setup_dirs.sh        (from the repository root)
+#   bash scripts/cluster/setup_dirs.sh        (from the repository root)
 set -euo pipefail
 D=${TRAFFIC_DATA:-$GROUP_SCRATCH/$USER/traffic}
 mkdir -p "$D/demand" "$D/runs/logs" "$D/tlc"

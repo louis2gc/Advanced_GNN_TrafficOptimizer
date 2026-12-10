@@ -61,7 +61,7 @@ max-pressure level); differences between variants are within noise on a toy env 
   0 waiting to enter at the end, mean waiting time 27 s, so the top of the demand range does not gridlock.
 * **Training runs** (`train.sbatch`, one array task per variant, 2 CPUs / 8 GB each): `big_traffic`,
   `big_fleet_routes`, `big_all_routes`, `big_fleet_routes_nograph`; 83 training days, whole-day windows,
-  demand 0.4–0.6, 2 episodes per iteration, checkpoints every 50 iterations. On Sherlock an iteration takes
+  demand 0.4–0.6, 2 episodes per iteration, checkpoints every 50 iterations. On the cluster an iteration takes
   ~4–5 min, so 1,000 iterations need about two 48 h jobs (`--resume`). The first submission was restarted at
   iterations 203–238 after the memory fix ([training.md](training.md#2-gnn-controller-rl)).
 

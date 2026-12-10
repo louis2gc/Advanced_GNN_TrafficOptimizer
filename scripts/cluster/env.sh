@@ -1,4 +1,4 @@
-# Sourced by the Sherlock job scripts (submit them from the repository root).
+# Sourced by the cluster job scripts (submit them from the repository root).
 # Override any of these before sbatch, e.g. TRAFFIC_DATA=$SCRATCH/traffic sbatch ...
 set -euo pipefail
 export REPO=${SLURM_SUBMIT_DIR:-$PWD}

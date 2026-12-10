@@ -7,8 +7,8 @@
 #SBATCH --output=runs/logs/%x-%A_%a.out
 # May validation (rl/validate.py), one array task per policy listed in $POLICIES (one per line):
 #   printf '%s\n' webster maxpressure > runs/val/policies.txt
-#   POLICIES=runs/val/policies.txt sbatch --array=0-1 scripts/sherlock/validate.sbatch
-source scripts/sherlock/env.sh
+#   POLICIES=runs/val/policies.txt sbatch --array=0-1 scripts/cluster/validate.sbatch
+source scripts/cluster/env.sh
 export PYTHONPATH=$PWD
 P=$(sed -n "$((SLURM_ARRAY_TASK_ID + 1))p" ${POLICIES:?})
 TAG=$(echo "$P" | sed -E 's|^runs/||; s|/ckpt/policy_0*|_|; s|\.pt$||; s|/|_|g')
