@@ -1,0 +1,21 @@
+# Python dependencies (Python 3.11+). Results were produced on Stanford Sherlock with Python 3.11,
+# torch 2.5.1 (CPU) and SUMO 1.28.0, installed by scripts/sherlock/install_env.sbatch.
+# Keep SUMO, traci and sumolib at the same version; the simulation results were measured with 1.28.0.
+eclipse-sumo==1.28.0
+traci==1.28.0
+sumolib==1.28.0
+
+torch>=2.5
+torch_geometric>=2.5   # PyG version of the GNN layer (rl/pyg_layers.py)
+
+numpy>=1.26
+pandas>=2.1
+pyarrow>=14            # parquet files in data/raw
+scipy>=1.11
+shapely>=2.0
+pyproj>=3.6
+pyshp>=2.3             # import shapefile (TLC taxi zones)
+matplotlib>=3.8
+requests>=2.31         # scripts/download_*.py
+
+pytest>=8

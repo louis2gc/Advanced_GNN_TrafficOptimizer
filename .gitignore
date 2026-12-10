@@ -1,10 +1,22 @@
+# editors, environments, tooling
 .idea/
+.vscode/
+.claude/
 .venv/
 .DS_Store
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
 # raw TLC monthly trip files are too big for GitHub (55-513 MB each): re-download with scripts/download_tlc.sh
 data/raw/tlc/*_tripdata_*.parquet
+
+# generated: background demand and scenarios (python -m sim.build_demand), training/eval runs
 /data/sumo/demand
-__pycache__/
 /runs
+
+# local only: old diagnosis logs and screenshots; private course documents
 archive/
-.pytest_cache/
+Submissions/*.docx
