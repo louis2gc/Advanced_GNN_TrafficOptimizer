@@ -40,11 +40,14 @@ class Episode:
     def __init__(self, config=CONFIG, *, start=23400, end=36000, scale=0.5, seed=1,
                  interval=5, min_green=7, max_green=60, control_signals=True,
                  signal_ids=None, vehicle_classes=None, on_reset=None, before_step=None, after_step=None,
-                 phase_event=None):
+                 phase_event=None, load_state=None):
         if not 0 <= start < end or interval < 1 or not 1 <= min_green <= max_green or not scale > 0:
             raise ValueError("expected 0 <= start < end, positive scale and interval, 1 <= min_green <= max_green")
         self.command = ["sumo", "-c", str(Path(config).resolve()), "--end", str(end), "--step-length", "1",
                         "--scale", str(scale), "--seed", str(seed), "--no-warnings", "false"]
+        if load_state is not None:              # (path, time): continue a saved simulation state
+            self.command += ["--load-state", str(load_state[0]), "--begin", str(int(load_state[1]))]
+        self.vehicle_vars = VEHICLE_VARS        # services may subscribe extra variables (sim.rides.cruise)
         self.start = start
         self.end = end
         self.interval = interval
@@ -157,7 +160,7 @@ class Episode:
     def _subscribe_vehicles(self, ids):
         vehicles = self.connection.vehicle
         for vehicle_id in ids:
-            vehicles.subscribe(vehicle_id, VEHICLE_VARS)
+            vehicles.subscribe(vehicle_id, self.vehicle_vars)
         values = vehicles.getAllSubscriptionResults()
         self.classes.update({vehicle_id: self.vehicle_classes.get(data[tc.VAR_TYPE], "background")
                              for vehicle_id, data in values.items() if tc.VAR_TYPE in data})

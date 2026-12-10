@@ -1,0 +1,6 @@
+<additional>
+    <!-- Persistent ride-hailing / taxi drivers (sim.rides.cruise). Defined in a file, not via TraCI, so that
+         saved simulation states can be reloaded. Same car-following parameters as background traffic. -->
+    <vType id="fleet_hvfhv" vClass="passenger" sigma="0.2" minGap="2.0" tau="1.0" color="174,95,255"/>
+    <vType id="fleet_yellow" vClass="passenger" sigma="0.2" minGap="2.0" tau="1.0" color="255,215,0"/>
+</additional>

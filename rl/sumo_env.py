@@ -38,14 +38,23 @@ HORIZON_S = HORIZON_BINS_S[-1][1]
 
 class SumoSignalEnv:
     def __init__(self, variant="traffic", start=23400, end=36000, scale=0.5, interval=5, min_green=7,
-                 max_green=60, signal_ids=None, window_s=None, control_signals=True, demand_range=None):
+                 max_green=60, signal_ids=None, window_s=None, control_signals=True, demand_range=None,
+                 demand_levels=None, snapshots=True, event_prob=0.0, event_venues=None, event_size=(200, 1000),
+                 event_duration=(900, 1800), events=None):
         """window_s: if set, each reset() runs a window of that length starting at a seed-dependent
         quarter hour in [start, end - window_s] (short training episodes). control_signals=False runs
         Episode's Webster plans unchanged (only "keep" is legal).
         demand_range=(lo, hi): background demand as a fraction of full demand, drawn uniformly per
         reset() from the seed (e.g. (0.4, 0.6) instead of always 0.5). For fleet scenarios the drawn
         fraction is relative to the scenario's prepared scale and only scales the background routes;
-        TLC fleet requests (inserted through TraCI) are unchanged. None = fixed scale."""
+        TLC fleet requests (inserted through TraCI) are unchanged. None = fixed scale.
+
+        Cruise scenarios (python -m sim.rides.cruise prepare/snapshot; detected from requests.json):
+        demand_levels: background levels to draw from per reset (default: 1.0 only); snapshots: start from the
+        saved state at the last full hour before the window (warm-up <= 1 h instead of from midnight);
+        event_prob: chance that a reset adds a venue event (sim.rides.venues) inside the window, at one of
+        event_venues (default TRAIN_VENUES), with event_size requests over event_duration s (ranges);
+        events: fixed list of dicts (venue, start_s, n, duration_s) instead of random events (evaluation)."""
         self.variant, self.start, self.end, self.scale = variant, start, end, scale
         self.demand_range = demand_range
         self.demand = scale
@@ -58,6 +67,11 @@ class SumoSignalEnv:
         self._build_graph()
         self.episode = None
         self.fleet = None
+        self.demand_levels, self.snapshots = demand_levels, snapshots
+        self.event_prob, self.event_size, self.event_duration = event_prob, event_size, event_duration
+        self.event_venues, self.events, self.event = event_venues, events, None
+        self.surge = None          # (first_s, last_s, multiplier): copies of the requests in [first, last) (test)
+        self._roads = None
 
     # ------------------------------------------------------------------ static structure
     @staticmethod
@@ -149,6 +163,8 @@ class SumoSignalEnv:
             scen = Path(scenario_id)
             config, scale = scen / "balanced.sumocfg", 1
             manifest = load_manifest(scen / "requests.json")
+            if manifest[0].get("fleet_model") == "cruise":
+                return self._reset_cruise(scen, manifest, seed)
             base = float(manifest[0]["scale"])
             if manifest[0]["end"] < self.end:
                 raise ValueError(f"{scen} was prepared to {manifest[0]['end']} s but episodes run to {self.end} s; "
@@ -168,6 +184,81 @@ class SumoSignalEnv:
         if self.fleet is not None:
             self.fleet.bind(self.episode)
         for attempt in range(3):              # a SUMO start that never opens its port should not end training
+            try:
+                obs = self.episode.reset()
+                break
+            except traci.FatalTraCIError as e:
+                if attempt == 2:
+                    raise
+                print(f"SUMO start failed ({e}); retrying reset", flush=True)
+        if self.control_signals and sorted(self.episode.controlled) != self.ids:
+            raise RuntimeError("Episode controls a different set of signals than the graph")
+        return self._convert(obs)
+
+    def _shared_roads(self):
+        if self._roads is None:                     # one road model for all scenarios (same network)
+            from sim.demand.common import load_zones
+            from sim.rides.demand import Roads
+            self._roads = Roads(self.net)
+            self._roads.curb_positions(load_zones())
+        return self._roads
+
+    def _window(self, seed):
+        start, end = self.start, self.end
+        if self.window_s:
+            start = int(np.random.default_rng(seed).choice(np.arange(self.start, self.end - self.window_s + 1, 900)))
+            end = start + self.window_s
+        return start, end
+
+    def _reset_cruise(self, scen, manifest, seed):
+        import pickle
+        from sim.rides.cruise import CruiseFleet
+        from sim.rides.venues import TRAIN_VENUES, event_requests
+        if manifest[0]["end"] < self.end:
+            raise ValueError(f"{scen} was prepared to {manifest[0]['end']} s but episodes run to {self.end} s")
+        levels = self.demand_levels or [1.0]
+        self.demand = float(np.random.default_rng([seed, 7]).choice(levels))
+        start, end = self._window(seed)
+        fleet = CruiseFleet.open(scen, manifest, roads=self._shared_roads())
+        fleet.rng_seed = seed
+        # venue event: fixed (evaluation) or random (training)
+        self.event = None
+        specs = list(self.events or [])
+        rng = np.random.default_rng([seed, 11])
+        if not specs and self.event_prob and rng.random() < self.event_prob:
+            venues = self.event_venues or TRAIN_VENUES
+            duration = int(rng.integers(*self.event_duration))
+            specs = [dict(venue=str(rng.choice(venues)), n=int(rng.integers(*self.event_size)), duration_s=duration,
+                          start_s=int(start + rng.integers(0, max(1, (end - start) // 2))))]
+        for k, e in enumerate(specs):
+            reqs = event_requests(fleet.roads, list(fleet.requests.values()), e["venue"], e["start_s"], e["n"],
+                                  e["duration_s"], np.random.default_rng([seed, 13, k]), prefix=f"event{k}")
+            fleet.add_requests(reqs)
+            self.event = dict(e, requests=len(reqs))
+        if self.surge:                 # like sim.rides.demand --surge, but at runtime: same trips, jittered times
+            import dataclasses
+            first, last, mult = self.surge
+            srng = np.random.default_rng([seed, 17])
+            base = [r for r in fleet.requests.values() if first <= r.time_s < last and not r.surge]
+            extra = []
+            for r in base:
+                for _ in range(int(mult - 1) + (srng.random() < (mult - 1) % 1)):
+                    t = int(np.clip(r.time_s + srng.integers(-30, 31), first, last - 1))
+                    extra.append(dataclasses.replace(r, id=f"surge_{len(extra):05d}", time_s=t, surge=True))
+            fleet.add_requests(extra)
+        load_state = None
+        hour = start // 3600 * 3600
+        states = scen / "states" / f"{self.demand:g}"
+        if self.snapshots and hour > 0 and (states / f"sumo_{hour}.xml.gz").exists():
+            load_state = (states / f"sumo_{hour}.xml.gz", hour)
+            with open(states / f"fleet_{hour}.pkl", "rb") as f:
+                fleet.restore = pickle.load(f)
+        self.fleet = fleet
+        self.episode = Episode(scen / "cruise.sumocfg", start=start, end=end, scale=self.demand, seed=seed,
+                               signal_ids=self.ids, control_signals=self.control_signals, load_state=load_state,
+                               **self.kw)
+        fleet.bind(self.episode)
+        for attempt in range(3):
             try:
                 obs = self.episode.reset()
                 break
@@ -199,6 +290,11 @@ class SumoSignalEnv:
             info["unfinished"] = sum(info["active_at_end"].values()) + info["pending_insertion_at_end"]
             info["throughput"] = sum(info["arrived"].values())
             info["demand"] = self.demand
+            if type(self.fleet).__name__ == "CruiseFleet":
+                fs = self.fleet.summary(self.episode.start, self.episode.end)
+                waits = [v["pickup_wait_mean_s"] for v in fs.values() if v["pickup_wait_mean_s"] is not None]
+                info["pickup_wait_s"] = float(np.mean(waits)) if waits else float("nan")
+                info["event"] = 1.0 if self.event else 0.0
         return StepResult(self._convert(res.observation), wait_fleet, wait_bg, res.done, info)
 
     def sim_max_pressure(self, obs=None):

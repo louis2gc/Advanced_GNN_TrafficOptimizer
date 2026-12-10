@@ -536,6 +536,85 @@ ITERS=1000 sbatch --dependency=afterok:$c scripts/sherlock/train.sbatch         
   ~4–5 min, so 1,000 iterations need about two 48 h jobs (`--resume`). The first submission was restarted at
   iterations 203–238 after the memory fix (4b).
 
+### 4d. Cruise fleet (~50% ride-hailing), parallel training, validation and June test (Dec 2026)
+
+The `big_*` runs had only ~12–17% ride-hailing on the road and took 48 h+ for 1,000 iterations. This round
+changes the scenario and the training loop.
+
+**Scenario (`sim/rides/cruise.py`, `sim/rides/venues.py`).**
+* **Persistent drivers that cruise.** Ride-hailing (`fleet_hvfhv`) and yellow (`fleet_yellow`) drivers are
+  vehicles that stay online for hourly shift targets: idle drivers drive to a curb spot (weighted by where
+  pickups happen at that hour), wait parked, and move on; they are dispatched to the nearest request, drive
+  the passenger, and cruise again. Targets are restricted to the strongly connected core of the network.
+* **~50% of on-road vehicles are ride-hailing** at the same total load as the 50% background reference:
+  the background is thinned per hour (`background_keep`, ~0.25 of full demand) and the hourly driver
+  counts are fitted by `calibrate` (`data/sumo/cruise_calibration.json`). Check on 2026-05-13: share 0.43–0.55
+  over the day (0.48–0.53 from 05:00), total 0.85–1.08 of the reference.
+* **Hourly snapshots** at background levels 0.8 / 1.0 / 1.2 (`snapshot`): an episode loads the SUMO + fleet
+  state of the last full hour instead of warming up from midnight (reset 7 s instead of 48 s, same metrics).
+  `repair` adds embedded routes that SUMO leaves out of saved states with `--scale > 1` (copies like
+  `park6170.1` whose original already left); without it ~1 in 16 training episodes failed to load.
+* **Venue events** are generated at runtime: 200–1,000 requests over 15–30 min at a venue (Beta-shaped
+  timing, destinations from that zone's TLC trips). Training venues: Whitehall ferry, Battery Park City;
+  held out for the test: Pier 11 / Wall St.
+
+**Training (`rl/parallel.py`, `rl/train.py`).** 16 SUMO worker processes collect 16 episodes per iteration
+(30-min windows anywhere in the day, level drawn from 0.8/1.0/1.2, an event in 25% of episodes); 60–120 s per
+iteration depending on the node, ~4–6 h for 175–300 iterations instead of days. New options:
+`--workers`, `--demand-levels`, `--event-prob`, `--no-snapshots`, `--optimizer {adam,adamw}`,
+`--weight-decay`. Reward per 5-s step: −(ride-hailing stopped time + λ · background stopped time) /
+(lights × 5 s), λ = `--lambda-bg`.
+
+```bash
+sbatch scripts/sherlock/prep_cruise.sbatch                  # 124 days: prepare + snapshots (62-task array)
+ITERS=300 sbatch scripts/sherlock/train_cruise.sbatch       # 4 variants, Adam, λ = 1
+ITERS=200 sbatch scripts/sherlock/train_lambda.sbatch       # fleet_routes, AdamW, λ = 0.5 / 1 / 2
+ITERS=175 sbatch scripts/sherlock/train_final.sbatch        # other variants with the chosen setting
+POLICIES=list.txt sbatch --array=0-N scripts/sherlock/validate.sbatch   # May validation, one policy per task
+POLICIES=list.txt sbatch --array=0-23 scripts/sherlock/test.sbatch     # June test, policy x condition
+```
+
+**Validation (May, `rl/validate.py`).** 20 days × 4 windows (08:00, 12:30, 17:30, 22:00) × {no event,
+600-request event at a training venue}, background level 1.0, fixed seeds: 160 identical episodes per policy.
+Metric: total stopped vehicle-hours (ride-hailing + background). Used to choose the optimizer, λ and the
+checkpoint on `fleet_routes` (learning rate not tuned, 3e-4):
+
+| fleet_routes, May | Total stopped veh-h | vs Webster |
+|---|---|---|
+| AdamW λ = 2, iter 175 (**chosen**) | 17.1 | −31% |
+| AdamW λ = 0.5, iter 200 | 17.4 | −30% |
+| AdamW λ = 1, iter 200 | 17.5 | −29% |
+| Adam λ = 1 (`cruise_fleet_routes`), best iter 150 | 19.3 | −22% |
+| Webster / max-pressure | 24.7 / 30.9 | 0 / +25% |
+
+AdamW vs Adam at λ = 1: −1.75 ± 0.14 veh-h (paired); λ = 2 vs 1: −0.43 ± 0.11 (one seed each, so the λ
+ranking is weak). The other variants were then trained once with AdamW, λ = 2, 175 iterations (seed 0).
+
+**June test (21 days × 4 windows = 84 episodes per condition, run once).** Total stopped vehicle-hours,
+paired change vs Webster:
+
+| Policy | Normal | Event, training venue | Event, Pier 11 (unseen) | Surge 6× |
+|---|---|---|---|---|
+| fleet_routes | **17.7** (−30%) | **17.7** (−32%) | 14.7 (−48%) | 143.6 (+20%) |
+| fleet_routes, no graph | **17.7** (−30%) | **17.7** (−32%) | **14.3** (−50%) | 155.6 (+30%) |
+| all_routes | 19.4 (−23%) | 19.2 (−27%) | 15.9 (−44%) | 147.1 (+23%) |
+| traffic | 24.6 (−2%) | 26.0 (−1%) | 18.7 (−34%) | **107.3** (−11%) |
+| Webster | 25.1 | 26.1 | 28.4 | 120.0 |
+| max-pressure | 29.7 (+18%) | 33.0 (+27%) | 23.8 (−16%) | 111.7 (−7%) |
+
+Paired standard errors are 1–5 percentage points. Surge = every ride request in the window copied to 6×
+over the whole map (far outside training); an event = 600 extra requests at one venue over 20 min.
+* Ride-hailing routes are what helps: `fleet_routes` −30% vs `traffic` −2% on normal days, better than
+  Webster in 84/84 episodes; both ride-hailing (16.9 → 11.3 h) and background (8.3 → 6.4 h) gain.
+* It carries over to the unseen venue (−48%). The graph adds nothing measurable (`fleet_routes` = no graph);
+  routes of all cars are worse than ride-hailing routes alone.
+* Route-aware models fail under the 6× surge (worse than Webster in 80–90% of episodes); `traffic` and
+  max-pressure are robust there. Adding surges to training is the obvious next step.
+* Pickup waits barely depend on the signals (~250 s normal, ~600 s with events): drivers are the limit.
+
+Per-episode CSVs, training logs and the four final checkpoints: `results/cruise/`
+(`python tools/test_summary.py results/cruise/test`, `python tools/val_summary.py results/cruise/val`).
+
 ---
 
 ## 5. Validation data held out
