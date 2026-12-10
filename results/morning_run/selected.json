@@ -1,0 +1,77 @@
+{
+  "scope": "full",
+  "policies": [
+    {
+      "variant": "traffic",
+      "seed": 0,
+      "lambda_bg": 2.0,
+      "iteration": 258,
+      "checkpoint": "/scratch/users/ofondeur/traffic-gnn-fleet/full/run-54564464/results/training/traffic-s0-lambda2/iter-000258.pt",
+      "may_wait_vehicle_h": 10.73015873015873
+    },
+    {
+      "variant": "fleet_routes",
+      "seed": 0,
+      "lambda_bg": 1.0,
+      "iteration": 129,
+      "checkpoint": "/scratch/users/ofondeur/traffic-gnn-fleet/full/run-54564464/results/training/fleet_routes-s0-lambda1/iter-000129.pt",
+      "may_wait_vehicle_h": 13.041093474426807
+    },
+    {
+      "variant": "all_routes",
+      "seed": 0,
+      "lambda_bg": 1.0,
+      "iteration": 258,
+      "checkpoint": "/scratch/users/ofondeur/traffic-gnn-fleet/full/run-54564464/results/training/all_routes-s0-lambda1/iter-000258.pt",
+      "may_wait_vehicle_h": 10.533478835978835
+    },
+    {
+      "variant": "traffic",
+      "seed": 1,
+      "lambda_bg": 2.0,
+      "iteration": 258,
+      "checkpoint": "/scratch/users/ofondeur/traffic-gnn-fleet/full/run-54564464/results/training/traffic-s1-lambda2/iter-000258.pt",
+      "may_wait_vehicle_h": 10.713223104056437
+    },
+    {
+      "variant": "fleet_routes",
+      "seed": 1,
+      "lambda_bg": 1.0,
+      "iteration": 258,
+      "checkpoint": "/scratch/users/ofondeur/traffic-gnn-fleet/full/run-54564464/results/training/fleet_routes-s1-lambda1/iter-000258.pt",
+      "may_wait_vehicle_h": 11.798447971781306
+    },
+    {
+      "variant": "all_routes",
+      "seed": 1,
+      "lambda_bg": 2.0,
+      "iteration": 129,
+      "checkpoint": "/scratch/users/ofondeur/traffic-gnn-fleet/full/run-54564464/results/training/all_routes-s1-lambda2/iter-000129.pt",
+      "may_wait_vehicle_h": 11.278192239858907
+    },
+    {
+      "variant": "traffic",
+      "seed": 2,
+      "lambda_bg": 2.0,
+      "iteration": 129,
+      "checkpoint": "/scratch/users/ofondeur/traffic-gnn-fleet/full/run-54564464/results/training/traffic-s2-lambda2/iter-000129.pt",
+      "may_wait_vehicle_h": 11.272469135802469
+    },
+    {
+      "variant": "fleet_routes",
+      "seed": 2,
+      "lambda_bg": 2.0,
+      "iteration": 258,
+      "checkpoint": "/scratch/users/ofondeur/traffic-gnn-fleet/full/run-54564464/results/training/fleet_routes-s2-lambda2/iter-000258.pt",
+      "may_wait_vehicle_h": 12.279986772486772
+    },
+    {
+      "variant": "all_routes",
+      "seed": 2,
+      "lambda_bg": 0.5,
+      "iteration": 258,
+      "checkpoint": "/scratch/users/ofondeur/traffic-gnn-fleet/full/run-54564464/results/training/all_routes-s2-lambda0.5/iter-000258.pt",
+      "may_wait_vehicle_h": 12.068831569664903
+    }
+  ]
+}
