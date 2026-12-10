@@ -68,7 +68,7 @@ def table(rows):
     tb.scale(1, 2.0)
     for (r, c), cell in tb.get_celld().items():
         cell.set_edgecolor(GRID)
-        cell.set_facecolor(SURFACE)
+        cell.set_facecolor("none")
         cell.set_linewidth(0.8)
         if r == 0:
             cell.set_height(cell.get_height() * 1.6)

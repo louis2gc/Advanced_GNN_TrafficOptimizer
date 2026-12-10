@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="" xml:lang="">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Blog (Medium copy)</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+    /* CSS for syntax highlighting */
+    html { -webkit-text-size-adjust: 100%; }
+    pre > code.sourceCode { white-space: pre; position: relative; }
+    pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+    pre > code.sourceCode > span:empty { height: 1.2em; }
+    .sourceCode { overflow: visible; }
+    code.sourceCode > span { color: inherit; text-decoration: inherit; }
+    div.sourceCode { margin: 1em 0; }
+    pre.sourceCode { margin: 0; }
+    @media screen {
+    div.sourceCode { overflow: auto; }
+    }
+    @media print {
+    pre > code.sourceCode { white-space: pre-wrap; }
+    pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+    }
+    pre.numberSource code
+      { counter-reset: source-line 0; }
+    pre.numberSource code > span
+      { position: relative; left: -4em; counter-increment: source-line; }
+    pre.numberSource code > span > a:first-child::before
+      { content: counter(source-line);
+        position: relative; left: -1em; text-align: right; vertical-align: baseline;
+        border: none; display: inline-block;
+        -webkit-touch-callout: none; -webkit-user-select: none;
+        -khtml-user-select: none; -moz-user-select: none;
+        -ms-user-select: none; user-select: none;
+        padding: 0 4px; width: 4em;
+        color: #aaaaaa;
+      }
+    pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+    div.sourceCode
+      {   }
+    @media screen {
+    pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+    }
+    code span.al { color: #ff0000; font-weight: bold; } /* Alert */
+    code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } /* Annotation */
+    code span.at { color: #7d9029; } /* Attribute */
+    code span.bn { color: #40a070; } /* BaseN */
+    code span.bu { color: #008000; } /* BuiltIn */
+    code span.cf { color: #007020; font-weight: bold; } /* ControlFlow */
+    code span.ch { color: #4070a0; } /* Char */
+    code span.cn { color: #880000; } /* Constant */
+    code span.co { color: #60a0b0; font-style: italic; } /* Comment */
+    code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } /* CommentVar */
+    code span.do { color: #ba2121; font-style: italic; } /* Documentation */
+    code span.dt { color: #902000; } /* DataType */
+    code span.dv { color: #40a070; } /* DecVal */
+    code span.er { color: #ff0000; font-weight: bold; } /* Error */
+    code span.ex { } /* Extension */
+    code span.fl { color: #40a070; } /* Float */
+    code span.fu { color: #06287e; } /* Function */
+    code span.im { color: #008000; font-weight: bold; } /* Import */
+    code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } /* Information */
+    code span.kw { color: #007020; font-weight: bold; } /* Keyword */
+    code span.op { color: #666666; } /* Operator */
+    code span.ot { color: #007020; } /* Other */
+    code span.pp { color: #bc7a00; } /* Preprocessor */
+    code span.sc { color: #4070a0; } /* SpecialChar */
+    code span.ss { color: #bb6688; } /* SpecialString */
+    code span.st { color: #4070a0; } /* String */
+    code span.va { color: #19177c; } /* Variable */
+    code span.vs { color: #4070a0; } /* VerbatimString */
+    code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
+  </style>
+  <link rel="stylesheet" href="medium.css" />
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Blog (Medium copy)</h1>
+</header>
+<h1
+id="can-uber-help-your-traffic-lights-ride-hailing-aware-graph-rl-for-signal-control-in-lower-manhattan">Can
+Uber Help Your Traffic Lights? Ride-Hailing-Aware Graph RL for Signal
+Control in Lower Manhattan</h1>
+<p><em>By Louis de Germay de Cirfontaine and Olivier Fondeur as part of
+the Stanford CS224W course project.</em></p>
+<figure>
+<img src="../figures/fig11_signal_graph.png"
+alt="Figure 1. The graph our controller reasons over. Each node is a controlled traffic signal. An arrow i → j means that traffic leaving signal i reaches an approach of signal j within 4 road segments without crossing another signal. Grey lines are the SUMO road network. Of the 114 directed links, 35 pairs are two-way and 44 are one-way. One signal has no signal neighbor, and the mean degree (in + out) is 5.1." />
+<figcaption aria-hidden="true">Figure 1. The graph our controller
+reasons over. Each node is a controlled traffic signal. An arrow i → j
+means that traffic leaving signal i reaches an approach of signal j
+within 4 road segments without crossing another signal. Grey lines are
+the SUMO road network. Of the 114 directed links, 35 pairs are two-way
+and 44 are one-way. One signal has no signal neighbor, and the mean
+degree (in + out) is 5.1.</figcaption>
+</figure>
+<p>Every traffic light in a city reacts to the past. A loop detector or
+camera sees the queue that has already formed, and the controller
+decides what to do about it. Yet some of the vehicles on the road are
+not a mystery at all: when you call an Uber, the platform knows which
+driver is coming, which route they will take, and roughly when they will
+reach each intersection. In Lower Manhattan, ride-hailing and taxis can
+make up a large share of the cars on the street.</p>
+<p>That raises a simple question, and the one this project is about:</p>
+<blockquote>
+<p><strong>Does sharing near-term ride-hailing route information with a
+graph-based signal controller reduce delay, beyond what the controller
+can already achieve by coordinating on current traffic
+alone?</strong></p>
+</blockquote>
+<p>We built a SUMO simulation of the Financial District from public NYC
+data, trained a graph neural network (GNN) controller with reinforcement
+learning, and ran a matched information ablation: the same model, the
+same training episodes, and only the inputs changed. The short answer is
+<strong>yes, by about 30%, but with an important failure mode</strong>
+that we describe at the end.</p>
+<p>All code, data pipelines, trained checkpoints and per-episode results
+are in our GitHub repository: <strong>[REPO LINK]</strong>. Every figure
+in this post is regenerated from the committed results by
+<code>python blog/scripts/make_all.py</code>.</p>
+<p><em>A note on length: this post is longer than the usual 10-minute
+read. The project covers a lot of ground (public data, a traffic
+simulator, a graph neural network and reinforcement learning), and we
+preferred to explain each piece rather than skip steps. Readers in a
+hurry can jump to Section 5 for the results.</em></p>
+<hr />
+<h2 id="why-a-graph">1. Why a graph?</h2>
+<p>A city’s traffic lights form a network. A light that turns green
+sends a platoon of cars to the next light downstream. If the downstream
+street is full, that green is wasted: the cars cannot move, and they
+block the intersection. Good control is therefore about coordination.
+Each light needs to know what is coming from upstream and how much room
+is left downstream.</p>
+<p>This maps naturally onto a graph:</p>
+<ul>
+<li><strong>Nodes</strong> are the 45 signalized intersections we
+control. The map has 55 signals, but 10 of them have only one green
+phase for vehicles. Most are mid-block pedestrian crossings that cycle
+green → yellow → red so people can cross, and a few are always green.
+With a single vehicle green, there is no choice between conflicting
+movements to make, so these 10 signals keep their fixed schedule and are
+not part of the graph.</li>
+<li><strong>Directed edges</strong> connect a light to the next
+controlled light downstream: 114 edges, found by walking at most 4 road
+segments along the street network.</li>
+<li><strong>Edge features</strong> are road length, number of lanes, and
+free-flow travel time.</li>
+<li><strong>Node features</strong> describe each light’s incoming
+approaches (up to 11 per light): queue length, recent arrivals,
+downstream occupancy and, depending on the controller, how many vehicles
+are about to arrive. They also include the current phase and how long it
+has been green.</li>
+</ul>
+<figure>
+<img src="../figures/fig00_feature_vectors.png"
+alt="Figure 2. What each controller sees. Every controller gets the same current-traffic features and the same edge features. The three look-ahead channels (vehicles expected at the approach within 0–30 s, 30–60 s and 60–120 s) are zeroed for traffic, count only ride-hailing and taxi vehicles for fleet_routes, and count every vehicle for all_routes." />
+<figcaption aria-hidden="true">Figure 2. What each controller sees.
+Every controller gets the same current-traffic features and the same
+edge features. The three look-ahead channels (vehicles expected at the
+approach within 0–30 s, 30–60 s and 60–120 s) are zeroed for
+<code>traffic</code>, count only ride-hailing and taxi vehicles for
+<code>fleet_routes</code>, and count every vehicle for
+<code>all_routes</code>.</figcaption>
+</figure>
+<p>A GNN lets every light build a representation that combines its own
+state with its neighbors’ states through <strong>message
+passing</strong>, the core idea of graph ML. After <em>k</em> rounds, a
+light’s representation depends on everything within <em>k</em> hops.
+This is the idea behind CoLight [1], which uses graph attention [2] for
+signal control and which we follow closely.</p>
+<h2 id="the-data-building-a-lower-manhattan-from-public-sources">2. The
+data: building a Lower Manhattan from public sources</h2>
+<p>The course requires public data, and the whole simulation is built
+from it:</p>
+<p><img src="../medium/img/table1.png" /></p>
+<p>The road network is simulated in <strong>SUMO</strong> [6], a
+microscopic traffic simulator, controlled step by step from Python
+through its TraCI API.</p>
+<p><strong>Background traffic</strong> (private cars, deliveries,
+through traffic) is generated from one calibrated median weekday.
+<strong>Ride-hailing</strong> comes from the real TLC records for each
+specific date. Each day’s roughly 10,000 requests that touch the map are
+turned into simulated trips. Ride-hailing and taxi drivers are
+persistent vehicles: they stay online according to hourly shift targets,
+drive to a curb spot weighted by where pickups happen at that hour,
+wait, are dispatched to the nearest request, drive the passenger, and
+cruise again. We target <strong>about 50% of the vehicles on the road
+being ride-hailing or taxis</strong>, which matches what has been
+measured in Manhattan. Schaller estimated that taxis and app-based ride
+services make up 50% to as much as 75% of all traffic in the Manhattan
+central business district, depending on the time of day [12]. A 2023
+street count in Midtown by former NYC DOT commissioner Lucius Riccio
+found 36.3% app-based vehicles and 14.2% yellow or green cabs, about
+half of all vehicles [13].</p>
+<p>Our simulation does not reach that share on its own. The background
+traffic is built from DOT and MTA counts, which record vehicles passing
+a sensor but don’t say which of them are ride-hailing, and say nothing
+about parking: how long cars stay at the curb or circle looking for a
+spot. We model parking with assumptions, and with the background built
+as-is, ride-hailing was only 12–17% of the vehicles on the road in our
+early runs. We therefore reweighted the mix. The background is thinned
+hour by hour, and the number of drivers online is fitted, so that
+ride-hailing and taxis make up about half of the on-road vehicles while
+the total load stays at our reference level.</p>
+<p>We also generate <strong>venue events</strong> at runtime: 200–1,000
+extra requests over 15–30 minutes near a venue, the way a ferry arrival
+or a game ending produces a burst of ride requests. Two venues
+(Whitehall ferry, Battery Park City) are used in training. A third,
+<strong>Pier 11 / Wall St, is never seen in training</strong> and is
+kept for the test.</p>
+<p><strong>Splits are by date.</strong> January–April 2026 provides 83
+training weekdays, May provides 20 validation weekdays (for every
+hyperparameter and checkpoint choice), and June provides 21 test
+weekdays, used once for the final tables. Holidays are removed.</p>
+<h2 id="the-model-edge-aware-graph-attention">3. The model: edge-aware
+graph attention</h2>
+<p>The controller is an actor-critic network with four parts.</p>
+<p><strong>(1) Approach encoder.</strong> Each approach <em>a</em> of
+light <em>i</em> has a feature vector with six channels:
+<code>queue</code>, <code>arrivals_recent</code>,
+<code>downstream_occ</code>, plus three <strong>route channels</strong>,
+the number of vehicles expected to reach that approach in 0–30 s, 30–60
+s and 60–120 s. A shared MLP encodes each approach, and approaches are
+pooled (mean, max, and the mean over the approaches that are currently
+green) together with the phase timing to form the initial node vector
+hᵢ⁽⁰⁾.</p>
+<p><strong>(2) Edge-aware attention, in both directions.</strong> In
+each layer, light <em>i</em> attends over its in-neighbors <em>j</em>.
+The query comes from the receiving light, while the key and value come
+from the sender <em>and</em> the edge features eⱼᵢ (length, lanes,
+travel time):</p>
+<p><img src="../medium/img/eq1.png" /></p>
+<p>We use <strong>two relations with separate weights</strong>.
+“Forward” messages travel upstream → downstream and tell a light what
+traffic is heading its way. “Reverse” messages travel downstream →
+upstream and tell it how much storage is left where its traffic will go.
+Road direction is not the same as information direction, and a light
+needs both. Each layer is</p>
+<p><img src="../medium/img/eq2.png" /></p>
+<p>with 2 layers, 2 heads, and hidden size 64.</p>
+<p><strong>(3) Actor.</strong> For each legal green phase, the actor
+scores the light’s vector together with a summary of the approaches that
+phase serves. In our SUMO setup a light has two choices: keep the
+current green, or advance to the next green of its existing cycle. The
+simulator then runs yellow and all-red, enforces a 7 s minimum green,
+and masks illegal actions to −∞ <em>before</em> the softmax.</p>
+<p><strong>(4) Centralized critic.</strong> The mean of all node vectors
+gives a single value for the whole network.</p>
+<h3 id="in-pyg">In PyG</h3>
+<p>We trained with a dense PyTorch implementation that processes a batch
+of episodes as <code>[B, N, d]</code> tensors. For this post, and for
+anyone who wants to reuse the layer, we also wrote it as a PyTorch
+Geometric <code>MessagePassing</code> module [9]. A unit test loads our
+trained checkpoint and checks that it produces <strong>the same
+outputs</strong> as the dense version.</p>
+<p>The whole layer fits in one <code>message</code> function. PyG hands
+it one row per edge: <code>x_i</code> is the receiving light,
+<code>x_j</code> the sending light and <code>edge_attr</code> the road
+between them. The road features are concatenated to the sender before
+computing the key and value:</p>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> torch_geometric.nn <span class="im">import</span> MessagePassing</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> torch_geometric.utils <span class="im">import</span> softmax</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> EdgeAttentionConv(MessagePassing):</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Edge-aware multi-head attention for one relation (messages flow edge_index[0] -&gt; edge_index[1]).&quot;&quot;&quot;</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, d, de, heads<span class="op">=</span><span class="dv">2</span>):</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>        <span class="bu">super</span>().<span class="fu">__init__</span>(aggr<span class="op">=</span><span class="st">&quot;add&quot;</span>, node_dim<span class="op">=</span><span class="dv">0</span>)   <span class="co"># sum the weighted messages arriving at each node</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.heads, <span class="va">self</span>.dk <span class="op">=</span> heads, d <span class="op">//</span> heads</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.q <span class="op">=</span> nn.Linear(d, d)                   <span class="co"># query from the receiving light</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.k <span class="op">=</span> nn.Linear(d <span class="op">+</span> de, d)              <span class="co"># key from [sender, road features]</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.v <span class="op">=</span> nn.Linear(d <span class="op">+</span> de, d)              <span class="co"># value from [sender, road features]</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> forward(<span class="va">self</span>, x, edge_index, edge_attr):</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>        out <span class="op">=</span> <span class="va">self</span>.propagate(edge_index, x<span class="op">=</span>x, edge_attr<span class="op">=</span>edge_attr)   <span class="co"># [num_nodes, heads, dk]</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> out.reshape(<span class="op">-</span><span class="dv">1</span>, <span class="va">self</span>.heads <span class="op">*</span> <span class="va">self</span>.dk)</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> message(<span class="va">self</span>, x_i, x_j, edge_attr, index, ptr, size_i):</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>        <span class="co"># x_i: receiver features, x_j: sender features, one row per edge; index: receiver of each edge</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>        H, dk <span class="op">=</span> <span class="va">self</span>.heads, <span class="va">self</span>.dk</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>        q <span class="op">=</span> <span class="va">self</span>.q(x_i).view(<span class="op">-</span><span class="dv">1</span>, H, dk)</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>        kv_in <span class="op">=</span> torch.cat([x_j, edge_attr], dim<span class="op">=-</span><span class="dv">1</span>)</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>        k, v <span class="op">=</span> <span class="va">self</span>.k(kv_in).view(<span class="op">-</span><span class="dv">1</span>, H, dk), <span class="va">self</span>.v(kv_in).view(<span class="op">-</span><span class="dv">1</span>, H, dk)</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>        alpha <span class="op">=</span> softmax((q <span class="op">*</span> k).<span class="bu">sum</span>(<span class="op">-</span><span class="dv">1</span>) <span class="op">/</span> dk <span class="op">**</span> <span class="fl">0.5</span>, index, ptr, size_i)   <span class="co"># softmax over each node&#39;s in-edges</span></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> alpha.unsqueeze(<span class="op">-</span><span class="dv">1</span>) <span class="op">*</span> v</span></code></pre></div>
+<p>One layer uses two of these convolutions, one per direction, on a
+batch of B copies of the road graph:</p>
+<div class="sourceCode" id="cb2"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> torch_geometric.data <span class="im">import</span> Batch, Data</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="co"># B snapshots of the same road graph -&gt; one PyG graph with B*N nodes (copy b&#39;s edges shifted by b*N)</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>g <span class="op">=</span> Batch.from_data_list([Data(edge_index<span class="op">=</span>edge_index, edge_attr<span class="op">=</span>edge_attr, num_nodes<span class="op">=</span>N)] <span class="op">*</span> B)</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>x <span class="op">=</span> h.reshape(B <span class="op">*</span> N, d)</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>m_fwd <span class="op">=</span> conv_fwd(x, g.edge_index, g.edge_attr)          <span class="co"># upstream -&gt; downstream: what is coming</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>m_rev <span class="op">=</span> conv_rev(x, g.edge_index.flip(<span class="dv">0</span>), g.edge_attr)  <span class="co"># downstream -&gt; upstream: how much room is left</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>h <span class="op">=</span> norm(x <span class="op">+</span> F.relu(self_lin(x) <span class="op">+</span> m_fwd <span class="op">+</span> m_rev)).view(B, N, d)</span></code></pre></div>
+<p>Readers who know PyG may wonder why this isn’t simply
+<code>TransformerConv</code> [8]. CoLight’s own attention has no edge
+features: it is a dot product between the receiving and sending
+embeddings, softmaxed over the neighborhood. That is essentially what
+<code>TransformerConv</code> computes (with <code>concat=False</code> to
+average the heads and self-loops to include the light itself). The
+difference comes from what we added: road features.
+<code>TransformerConv(edge_dim=...)</code> adds <strong>one
+shared</strong> projection of the edge features to both the key and the
+value. Our layer applies separate linears to <code>[h_j, e_ji]</code>,
+so the road’s contribution to the keys (Kₑ·e) and to the values (Vₑ·e)
+can differ. The two layers coincide only when Kₑ = Vₑ, which is not the
+case for our trained weights. Our tests check this, and also that after
+tying Vₑ = Kₑ, <code>TransformerConv</code> reproduces our layer
+exactly. The code is in <code>rl/pyg_layers.py</code>, and the tests are
+in <code>tests/test_pyg_layers.py</code>.</p>
+<h3 id="the-ablation-same-model-different-eyes">The ablation: same
+model, different eyes</h3>
+<p>The three variants have <strong>identical architectures and input
+sizes</strong>. Only the route channels differ:</p>
+<div class="sourceCode" id="cb3"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> apply_variant(obs, variant):</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Model input [N, A_max, 6]: current traffic + the route channels the variant may see.&quot;&quot;&quot;</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> variant <span class="op">==</span> <span class="st">&quot;traffic&quot;</span>:         <span class="co"># current queues only: route channels zeroed</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>        eta <span class="op">=</span> np.zeros(obs.route_eta.shape[:<span class="dv">3</span>], np.float32)</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">elif</span> variant <span class="op">==</span> <span class="st">&quot;fleet_routes&quot;</span>:  <span class="co"># + upcoming arrivals of ride-hailing/taxi vehicles</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>        eta <span class="op">=</span> obs.route_eta[..., <span class="dv">0</span>]</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">elif</span> variant <span class="op">==</span> <span class="st">&quot;all_routes&quot;</span>:    <span class="co"># + upcoming arrivals of every vehicle (an upper bound)</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>        eta <span class="op">=</span> obs.route_eta.<span class="bu">sum</span>(<span class="op">-</span><span class="dv">1</span>)</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.concatenate([obs.approach_feat, eta], axis<span class="op">=-</span><span class="dv">1</span>)</span></code></pre></div>
+<p>The route channels are computed from each vehicle’s <em>current</em>
+position and <em>assigned</em> route at free-flow speed, which is
+information a platform has at decision time. Future requests that
+haven’t been made yet are never included.</p>
+<p>A fourth variant, <strong><code>fleet_routes</code>, no
+graph</strong>, keeps the <code>fleet_routes</code> inputs but replaces
+message passing with per-node MLPs of the same depth. It answers a
+separate question: given the same information, does coordination through
+the graph help?</p>
+<h2 id="training-multi-agent-ppo-in-sumo">4. Training: multi-agent PPO
+in SUMO</h2>
+<p>All 45 lights share one policy. We train with PPO [3], using the
+clipped objective, GAE advantages [11] and an entropy bonus. The joint
+log-probability of a decision is the sum of the per-light
+log-probabilities. The reward at every 5-second decision step is</p>
+<p><img src="../medium/img/eq3.png" /></p>
+<p>where W is the stopped vehicle-seconds accumulated during the step by
+ride-hailing vehicles and by background vehicles. A vehicle counts as
+stopped when its speed is below 0.1 m/s. Scheduled pickup, drop-off and
+parking stops are excluded, so the controller can’t benefit from cars
+that are <em>supposed</em> to be stopped. The denominator N · 5 s is the
+number of controlled lights (N = 45) times the 5-second decision
+interval. Dividing by it turns stopped vehicle-seconds into <em>the
+average number of stopped vehicles per light</em> during the step, so
+the reward scale doesn’t depend on the size of the network. λ weights
+background delay. λ = 1 treats every car equally, and λ &gt; 1 protects
+private cars from being sacrificed for ride-hailing.</p>
+<p>Throughout the post, we report results in <strong>vehicle-hours
+(veh-h) of stopped time</strong>: the time spent stopped, summed over
+every vehicle in the network during a 30-minute window. For example, 25
+veh-h means the vehicles in the map spent a combined 25 hours stopped
+during that half hour, or an average of 50 vehicles standing still at
+any moment.</p>
+<p>Each training episode is a <strong>30-minute window anywhere in the
+day</strong>, on a random training date, at a background level drawn
+from {0.8, 1.0, 1.2}, with a venue event in 25% of episodes. We train
+with AdamW [10] and a learning rate of 3e-4, collecting 16 episodes per
+PPO iteration in parallel SUMO processes on a CPU cluster.</p>
+<h3 id="choosing-hyperparameters-on-may-not-june">Choosing
+hyperparameters on May, not June</h3>
+<p>A training run takes 4–6 hours on 16 CPU cores, so for computing
+reasons we ran the hyperparameter search on a single controller,
+<code>fleet_routes</code>. We tried three values of the background
+weight, λ ∈ {0.5, 1, 2}, and saved a checkpoint every 25 iterations.
+Every checkpoint was evaluated on the <strong>same 160 May
+episodes</strong>: 20 days × 4 windows (08:00, 12:30, 17:30, 22:00) ×
+{no event, 600-request event}.</p>
+<figure>
+<img src="../figures/fig03_may_selection.png"
+alt="Figure 3. May validation score of every checkpoint for the three values of λ. λ = 2 at iteration 175 scored 17.1 veh-h and was selected." />
+<figcaption aria-hidden="true">Figure 3. May validation score of every
+checkpoint for the three values of λ. λ = 2 at iteration 175 scored 17.1
+veh-h and was selected.</figcaption>
+</figure>
+<p>With one seed per value, the differences between the three λ values
+are small (λ = 2 beats λ = 1 by 0.44 ± 0.11 veh-h at their best
+checkpoints), so we treat the choice as a reasonable setting, not a
+sharp optimum. All four controllers were then trained once with that
+setting (λ = 2, 175 iterations, seed 0) and evaluated on June exactly
+once.</p>
+<h3 id="the-training-run">The training run</h3>
+<figure>
+<img src="../figures/fig02_ppo_losses.png"
+alt="Figure 4. Policy loss, value loss and entropy during training, with checkpoints every 25 iterations. The selected checkpoint (175) is highlighted." />
+<figcaption aria-hidden="true">Figure 4. Policy loss, value loss and
+entropy during training, with checkpoints every 25 iterations. The
+selected checkpoint (175) is highlighted.</figcaption>
+</figure>
+<p>Training is stable for every controller, but the losses already hint
+at the main result. The <code>traffic</code> critic keeps a value loss
+about three times higher (7.3 vs 2.2–2.9 over iterations 151–175), and
+its policy entropy <em>rises</em> again after iteration 100. Without
+route channels, current queues are a poor predictor of the delay that is
+about to arrive, so both the critic and the actor stay uncertain. Part
+of the value-loss gap comes from <code>traffic</code> having larger
+returns to predict, so this is only suggestive.</p>
+<p>Before this run, we also ran a <strong>preliminary run with Adam and
+λ = 1 for all four controllers</strong>, on exactly the same sequence of
+training episodes. It shows the same gap between <code>traffic</code>
+and the route-aware controllers before any tuning. Its training curves
+are in the Appendix (Figure A1).</p>
+<h2 id="results-on-the-held-out-june-test">5. Results on the held-out
+June test</h2>
+<p>We compare against two classical controllers.
+<strong>Webster</strong> [5] runs fixed cycle plans timed from the
+demand, which is what most cities run. <strong>Max-pressure</strong> [4]
+is a well-known adaptive rule that serves the phase with the largest
+upstream-minus-downstream queue difference. Each June condition has
+<strong>84 paired episodes</strong> (21 days × 4 windows): every
+controller faces exactly the same demand, events and random seed.</p>
+<figure>
+<img src="../figures/fig04_june_test.png"
+alt="Figure 5. Change in total stopped time vs Webster on the June test: the mean of paired per-episode changes, with ±1 paired standard error as error bars." />
+<figcaption aria-hidden="true">Figure 5. Change in total stopped time vs
+Webster on the June test: the mean of paired per-episode changes, with
+±1 paired standard error as error bars.</figcaption>
+</figure>
+<p><img src="../medium/img/table2.png" /></p>
+<p>Paired standard errors are 1–4 percentage points. The absolute values
+for every cell are in <code>blog/figures/fig04b_june_table.png</code> in
+the repo. Four observations stand out.</p>
+<p><strong>1. Ride-hailing routes are what helps.</strong> On a normal
+June day, <code>fleet_routes</code> cuts total stopped time by about
+31%, while the same model without route information gains only about 5%.
+The gain is not driven by a few good days: the route-aware controller
+beats Webster in <strong>all 84 of 84</strong> June windows, with a
+median of 0.68× Webster’s stopped time.</p>
+<p><strong>2. Everybody gains, not just Uber.</strong> You might worry
+that a ride-hailing-aware controller simply prioritizes ride-hailing
+vehicles at the expense of everyone else. It doesn’t: ride-hailing
+stopped time falls from 16.9 to 11.3 veh-h (−33%), and
+<strong>background traffic also falls</strong>, from 8.2 to 6.4 veh-h
+(−23%). Knowing where a platoon is headed lets the controller time
+greens better for everyone at that intersection.</p>
+<figure>
+<img src="../figures/fig06_who_gains.png"
+alt="Figure 6. Stopped time split into ride-hailing/taxi and background vehicles, normal June days." />
+<figcaption aria-hidden="true">Figure 6. Stopped time split into
+ride-hailing/taxi and background vehicles, normal June
+days.</figcaption>
+</figure>
+<p>The gain also holds at every time of day: from −23% in the 08:00
+window to −38% at 22:00. The queue-only <code>traffic</code> controller,
+by contrast, is <strong>22% worse than Webster in the 17:30 evening
+peak</strong>. That is exactly when route information about where the
+evening rush is heading matters most.</p>
+<figure>
+<img src="../figures/fig07_time_of_day.png"
+alt="Figure 7. Change vs Webster by window start time, normal June days." />
+<figcaption aria-hidden="true">Figure 7. Change vs Webster by window
+start time, normal June days.</figcaption>
+</figure>
+<p><strong>3. It transfers to an unseen venue.</strong> At Pier 11,
+which never appeared in training, <code>fleet_routes</code> cuts delay
+by 45%. The policy did not memorize two venues: it learned to read the
+route channels.</p>
+<p><strong>4. Pickup waits are set by drivers, not lights.</strong>
+Average pickup waits stay around 250 s on normal days and 600 s during
+events, whatever the controller. In our simulation the bottleneck is the
+number of drivers online: when requests outnumber available drivers, a
+passenger waits for a driver to free up, and no signal plan can shorten
+that wait. Signals make trips smoother, but they can’t create
+drivers.</p>
+<figure>
+<img src="../figures/fig10_pickup_waits.png"
+alt="Figure 8. Mean pickup wait by controller and condition." />
+<figcaption aria-hidden="true">Figure 8. Mean pickup wait by controller
+and condition.</figcaption>
+</figure>
+<h2 id="does-the-graph-help">6. Does the graph help?</h2>
+<p>This is a graph ML course, so we have to ask: does message passing
+between lights matter?</p>
+<p>Under normal conditions, <strong>not measurably</strong>. The paired
+difference between <code>fleet_routes</code> with and without the graph
+is 0.00 ± 0.12 veh-h. Once a light knows which vehicles are coming in
+the next two minutes, its own inputs carry most of what it needs, and
+the route channels already encode part of what neighbors would tell
+it.</p>
+<p>The picture changes when the network is overloaded. Under the 6×
+surge, the no-graph model is <strong>12.0 ± 1.4 veh-h worse</strong>
+than the GNN (+31% vs +18% against Webster). When queues spill back from
+one intersection into the next, the downstream-to-upstream messages are
+exactly the information a light needs to avoid sending cars into a full
+street.</p>
+<figure>
+<img src="../figures/fig08_graph_vs_nograph.png"
+alt="Figure 9. Paired difference in stopped time, GNN minus no-graph, per condition." />
+<figcaption aria-hidden="true">Figure 9. Paired difference in stopped
+time, GNN minus no-graph, per condition.</figcaption>
+</figure>
+<h2 id="the-failure-mode-extreme-surges">7. The failure mode: extreme
+surges</h2>
+<p>The route-aware models have a clear weakness. When we copy every ride
+request in the window six times, far outside anything seen in training,
+<code>fleet_routes</code> becomes <strong>18% worse than
+Webster</strong>: it leaves about 1,520 vehicles unfinished at the end
+of the window against 1,300 under Webster. Meanwhile
+<code>traffic</code> and max-pressure, which only react to queues, hold
+up (−11% and −4%).</p>
+<p>In a separate, earlier experiment on morning windows (3 training
+seeds per variant, 22 paired June windows), a <em>moderate</em> surge,
+which doubles fleet requests for 15 minutes, did <strong>not</strong>
+break the route-aware policies. <code>fleet_routes</code> went from
+−27.8% vs Webster on normal mornings to −25.8% under the surge, and
+<code>all_routes</code> from −33.2% to −31.7%.</p>
+<figure>
+<img src="../figures/fig09_surge_robustness.png"
+alt="Figure 10. Change vs Webster under a moderate surge (2× for 15 min, morning experiment, 3 seeds) and an extreme surge (6×, main experiment)." />
+<figcaption aria-hidden="true">Figure 10. Change vs Webster under a
+moderate surge (2× for 15 min, morning experiment, 3 seeds) and an
+extreme surge (6×, main experiment).</figcaption>
+</figure>
+<p>Together these give a clean statement: <strong>route-aware policies
+handle moderate demand shifts but fail far outside their training
+distribution, where they over-trust route signals that no longer reflect
+what the network can absorb.</strong> The obvious fix is to include
+surges in training, or to fall back to a queue-based controller when the
+route channels leave the training range.</p>
+<h2 id="limitations">8. Limitations</h2>
+<ul>
+<li><strong>One training seed per variant</strong> in the main
+experiment. Seed-to-seed variation in PPO can be large. The preliminary
+run (Figure A1), where all controllers saw identical episodes, and the
+consistency between May and June make the main effect credible. Rankings
+between close variants (<code>fleet_routes</code> vs
+<code>all_routes</code>) are not reliable, though. Only
+<code>fleet_routes</code> had its λ and checkpoint chosen on May, which
+favors it in that comparison. We made these choices to fit our compute
+budget.</li>
+<li><strong>Simulation, not a city.</strong> Background demand comes
+from one calibrated median weekday. Only ride-hailing varies by date,
+from real TLC records. Driver cruising behavior is modeled, not
+observed.</li>
+<li><strong>A small map.</strong> We simulate only the Financial
+District, below Fulton St, because we were not able to download a larger
+area from OpenStreetMap. A larger network would give message passing
+more room to matter.</li>
+<li><strong>Route availability.</strong> <code>fleet_routes</code>
+assumes that ride-hailing platforms share, in real time, the routes of
+their drivers, both on trips and while cruising between trips.
+<code>all_routes</code> additionally assumes the routes of every private
+car are known, for example from navigation apps. Whether cities can
+obtain this data is a policy question as much as a technical one.</li>
+</ul>
+<h2 id="conclusion">9. Conclusion</h2>
+<p>With the same GNN, the same training episodes and the same tuning
+protocol, giving traffic lights a two-minute look-ahead on ride-hailing
+vehicles cut total stopped time by about 30% in a simulated Lower
+Manhattan with about 50% ride-hailing. A controller that sees only
+current queues gained about 5%. The gain is shared by ride-hailing and
+private cars, and it transfers to an unseen event venue. Message passing
+adds little in normal traffic but matters under overload. And the
+route-aware policies, robust to a moderate surge, break under an extreme
+one that queue-based controllers survive.</p>
+<p>Our goal was to show that live data from ride-hailing platforms such
+as Uber and Lyft could substantially improve traffic signal control, if
+cities required these platforms to share it. A natural next step, which
+we did not have time to build, is a two-model system: one model controls
+the traffic lights using ride-hailing data, and a second assigns each
+customer to a driver. The two decisions interact. If a light on the
+closest driver’s route is about to turn red, the closest driver may not
+be the one who reaches the customer first.</p>
+<hr />
+<h2 id="appendix-preliminary-run">Appendix: preliminary run</h2>
+<p>Before the hyperparameter search, we trained all four controllers
+with Adam, λ = 1 and 300 iterations (seed 0). Because the episode
+sampler is seeded, <strong>all four saw exactly the same sequence of
+training episodes</strong>, so their training curves can be compared
+episode by episode.</p>
+<figure>
+<img src="../figures/figA1_preliminary_run.png"
+alt="Figure A1. Preliminary run (Adam, λ = 1): total stopped time per training episode, with all four controllers on identical episodes. traffic plateaus around 22 veh-h, while every route-aware controller reaches about 16.5." />
+<figcaption aria-hidden="true">Figure A1. Preliminary run (Adam, λ = 1):
+total stopped time per training episode, with all four controllers on
+identical episodes. <code>traffic</code> plateaus around 22 veh-h, while
+every route-aware controller reaches about 16.5.</figcaption>
+</figure>
+<p>Over iterations 100–300, the paired gap to <code>traffic</code> is
+−5.06 ± 0.27 veh-h for <code>fleet_routes</code>, −5.90 ± 0.28 for
+<code>all_routes</code> and −5.09 ± 0.26 for <code>fleet_routes</code>
+without the graph. The value of route information shows up before any
+tuning.</p>
+<h2 id="references">References</h2>
+<p>[1] H. Wei, N. Xu, H. Zhang, G. Zheng, X. Zang, C. Chen, W. Zhang, Y.
+Zhu, K. Xu, Z. Li. <em>CoLight: Learning Network-level Cooperation for
+Traffic Signal Control.</em> CIKM 2019. [2] P. Veličković, G. Cucurull,
+A. Casanova, A. Romero, P. Liò, Y. Bengio. <em>Graph Attention
+Networks.</em> ICLR 2018. [3] J. Schulman, F. Wolski, P. Dhariwal, A.
+Radford, O. Klimov. <em>Proximal Policy Optimization Algorithms.</em>
+arXiv:1707.06347, 2017. [4] P. Varaiya. <em>Max pressure control of a
+network of signalized intersections.</em> Transportation Research Part
+C, 2013. [5] F. V. Webster. <em>Traffic Signal Settings.</em> Road
+Research Technical Paper No. 39, 1958. [6] P. A. Lopez et
+al. <em>Microscopic Traffic Simulation using SUMO.</em> IEEE ITSC 2018.
+[7] NYC Taxi &amp; Limousine Commission. <em>TLC Trip Record Data</em>,
+2026. https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page [8]
+Y. Shi, Z. Huang, S. Feng, H. Zhong, W. Wang, Y. Sun. <em>Masked Label
+Prediction: Unified Message Passing Model for Semi-Supervised
+Classification.</em> IJCAI 2021. [9] M. Fey, J. E. Lenssen. <em>Fast
+Graph Representation Learning with PyTorch Geometric.</em> ICLR Workshop
+2019. [10] I. Loshchilov, F. Hutter. <em>Decoupled Weight Decay
+Regularization.</em> ICLR 2019. [11] J. Schulman, P. Moritz, S. Levine,
+M. Jordan, P. Abbeel. <em>High-Dimensional Continuous Control Using
+Generalized Advantage Estimation.</em> ICLR 2016. [12] B. Schaller.
+<em>Empty Seats, Full Streets: Fixing Manhattan’s Traffic Problem.</em>
+Schaller Consulting, December 2017.
+https://schallerconsult.com/rideservices/emptyseats.pdf [13] S.
+Khurshid. <em>Examining Midtown Traffic, Former NYC Transportation
+Commissioner Calls for New For-Hire Vehicle Regulations.</em> Gotham
+Gazette, February 9, 2023.
+http://www.gothamgazette.com/city/11828-congestion-pricing-for-hire-vehicles-midtown-traffic/</p>
+<p><em>All figures were made by the authors. Map data © OpenStreetMap
+contributors.</em></p>
+</body>
+</html>

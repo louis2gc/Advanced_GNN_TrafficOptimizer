@@ -72,7 +72,7 @@ def main():
     labels = ["controlled signal (node)", "traffic from i reaches j within 4 road segments (edge)",
               "SUMO road network"]
     leg = ax.legend(handles, labels, loc="lower left", bbox_to_anchor=(0.0, 0.0), fontsize=12.5,
-                    handlelength=2.2, borderaxespad=0.4, frameon=True, facecolor=SURFACE, edgecolor="none")
+                    handlelength=2.2, borderaxespad=0.4, frameon=False)
     # put an arrow head on the edge legend line
     arrow_line = leg.get_lines()[1]
     arrow_line.set_marker(">"); arrow_line.set_markevery([1]); arrow_line.set_markersize(7)

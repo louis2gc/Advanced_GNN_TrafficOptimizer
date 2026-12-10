@@ -83,18 +83,7 @@ with 2 layers, 2 heads, and hidden size 64.
 
 **(4) Centralized critic.** The mean of all node vectors gives a single value for the whole network.
 
-### How this differs from CoLight
 
-We mimicked CoLight [1]: like CoLight, each light attends to its neighbors with dot-product attention, and all lights share one set of weights. We then adapted it to our setting:
-
-| | CoLight [1] | Our controller |
-|---|---|---|
-| Neighbors | the *k* closest intersections by distance, plus the intersection itself | signals connected by the road network (≤ 4 road segments), directed, with separate forward and reverse relations |
-| Edge features | none | road length, lanes and free-flow time, fed into keys and values |
-| Node input | vehicles per lane and the current phase | per-approach queue, arrivals, downstream occupancy and route look-ahead, plus phase timing |
-| Attention heads | 5, averaged | 2, concatenated, with a residual connection and LayerNorm |
-| Reinforcement learning | DQN, one reward per intersection (minus its queue length) | PPO actor-critic, one network-wide reward (stopped time, λ-weighted), centralized critic, legal-action masking |
-| Simulator | CityFlow | SUMO |
 
 ### In PyG
 

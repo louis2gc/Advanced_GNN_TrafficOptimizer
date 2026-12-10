@@ -86,7 +86,7 @@ def titles(fig, title, subtitle=None):
 def save(fig, name):
     FIG.mkdir(parents=True, exist_ok=True)
     out = FIG / name
-    fig.savefig(out, dpi=200)
+    fig.savefig(out, dpi=200, transparent=True)   # no background: the figures sit on the page colour
     plt.close(fig)
     print("wrote", out.relative_to(ROOT))
 
