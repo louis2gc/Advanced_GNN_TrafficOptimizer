@@ -612,8 +612,26 @@ over the whole map (far outside training); an event = 600 extra requests at one 
   max-pressure are robust there. Adding surges to training is the obvious next step.
 * Pickup waits barely depend on the signals (~250 s normal, ~600 s with events): drivers are the limit.
 
-Per-episode CSVs, training logs and the four final checkpoints: `results/cruise/`
-(`python tools/test_summary.py results/cruise/test`, `python tools/val_summary.py results/cruise/val`).
+**Results and reproduction (`results/cruise/`).**
+* `val/`, `test/<condition>/`: one row per episode and policy; the tables above come from
+  `python tools/val_summary.py results/cruise/val` and `python tools/test_summary.py results/cruise/test`.
+* `runs/<name>/`: `config.json` (all training arguments) and `log.csv` (one row per iteration) for the 10
+  runs (`cruise_*` Adam λ = 1; `lam_adamw_*` λ study; `final_*` other variants), and `policy_00175.pt` for the
+  four tested models (`lam_adamw_2` is `fleet_routes`).
+* `policies/`: the exact policy lists given to `validate.sbatch` / `test.sbatch`.
+
+To re-run the test from the committed models (after `prep_cruise.sbatch` has built the days):
+
+```bash
+for r in lam_adamw_2 final_traffic final_all_routes final_fleet_routes_nograph; do
+  mkdir -p runs/$r/ckpt && cp results/cruise/runs/$r/policy_00175.pt runs/$r/ckpt/; done
+POLICIES=results/cruise/policies/test.txt sbatch --array=0-23 scripts/sherlock/test.sbatch
+```
+
+Retraining uses the scripts above with seed 0 (episode seeds, SUMO and PPO are seeded). Results are not
+guaranteed bit for bit (multithreaded PyTorch updates), and the `cruise_*` runs were trained before the
+snapshot `repair`, when ~1 in 16 episodes failed to load and was skipped, so retraining them today gives a
+slightly different run.
 
 ---
 

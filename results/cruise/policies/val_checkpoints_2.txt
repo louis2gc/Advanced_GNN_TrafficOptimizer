@@ -1,0 +1,5 @@
+runs/lam_adamw_0.5/ckpt/policy_00100.pt
+runs/lam_adamw_0.5/ckpt/policy_00125.pt
+runs/lam_adamw_0.5/ckpt/policy_00150.pt
+runs/lam_adamw_0.5/ckpt/policy_00175.pt
+runs/lam_adamw_0.5/ckpt/policy_00200.pt
