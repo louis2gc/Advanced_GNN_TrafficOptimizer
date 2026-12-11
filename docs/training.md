@@ -55,6 +55,7 @@ changing the loop; `rl/fake_env.py` (2×3 grid, point queues) implements the sam
 | `rl/model.py` | approach encoder → 2 edge-aware attention layers (separate forward / reverse relations) → per-phase actor scores + centralised critic; `use_graph=False` = no exchange between lights |
 | `rl/ppo.py` | shared-parameter PPO (joint log-prob = sum over lights), GAE, route-noise option |
 | `rl/train.py`, `rl/evaluate.py` | training (`runs/<name>/`) and evaluation on fixed seeds 0–9 (training uses seeds ≥ 1000) |
+| `tests/test_rl.py` | messages follow edge direction, mask applied before sampling, padding ignored, variants hide route channels, PPO update runs |
 
 Key conventions: action 0 = keep green / wait, action k = request green phase k−1; the environment runs
 yellow + all-red and minimum green, and during a transition only action 0 is legal. On SUMO, `Episode` only
@@ -65,6 +66,7 @@ none, `fleet_routes` the fleet's, `all_routes` both. All variants have identical
 −(fleet waiting + λ · background waiting) per interval.
 
 ```bash
+.venv/bin/python -m pytest tests/test_rl.py -q
 .venv/bin/python -m rl.train --env fake --variant fleet_routes --iters 300
 .venv/bin/python -m rl.evaluate --policies fixed maxpressure runs/fake_fleet_routes_s0
 

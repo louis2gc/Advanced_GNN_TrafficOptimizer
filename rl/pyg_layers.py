@@ -3,8 +3,8 @@
 `rl/model.py` implements its attention with dense tensors and scatter ops so it has no PyG dependency.
 This file writes the same computation with `torch_geometric.nn.MessagePassing`. The modules use the same
 parameter names as the dense ones (`q`, `k`, `v`, `att.fwd`, `att.rev`, `self_lin`, `norm`), so trained
-weights load with a plain `load_state_dict`. Both versions give the same outputs, with random weights and
-with a trained checkpoint.
+weights load with a plain `load_state_dict`. `tests/test_pyg_layers.py` checks that both versions give
+the same outputs, with random weights and with a trained checkpoint.
 
 Batching: the dense model works on h [B, N, d], i.e. B copies of one road graph with N intersections.
 PyG instead puts the B graphs side by side as one big graph with B*N nodes: graph b's node i becomes
