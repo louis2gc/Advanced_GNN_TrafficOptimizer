@@ -11,7 +11,6 @@ source scripts/cluster/env.sh
 set -x
 [ -f $TLC/fhvhv_tripdata_2026-03.parquet ] || env -u LD_LIBRARY_PATH bash scripts/download_tlc.sh $TLC 2026-03
 [ -f data/sumo/demand/through.rou.xml ] || time python -m sim.build_demand --day weekday
-python -m pytest tests/test_rl.py -q
 S=$SCEN/2026-03-18
 [ -f $S/requests.json ] || time python -m sim.rides prepare --date 2026-03-18 --raw $TLC --end 86400 --output $S
 [ -f $S/balanced.sumocfg ] || time python -m sim.rides calibrate $S

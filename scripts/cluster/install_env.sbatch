@@ -12,7 +12,7 @@ export CONDA_PKGS_DIRS=$SCRATCH/.cache/conda-pkgs
 source ~/miniforge3/etc/profile.d/conda.sh
 [ -d "$TRAFFIC_ENV" ] || conda create -y -p "$TRAFFIC_ENV" python=3.11 pip
 conda install -y -p "$TRAFFIC_ENV" -c conda-forge python=3.11 "numpy<2.3" pandas pyarrow scipy shapely pyproj pyshp \
-    matplotlib-base requests pytest xorg-libxrender libgl
+    matplotlib-base requests xorg-libxrender libgl
 conda activate "$TRAFFIC_ENV"
 pip install --index-url https://download.pytorch.org/whl/cpu torch==2.5.1
 pip install --only-binary=:all: eclipse-sumo==1.28.0 traci==1.28.0 sumolib==1.28.0

@@ -326,10 +326,9 @@ shared</strong> projection of the edge features to both the key and the
 value. Our layer applies separate linears to <code>[h_j, e_ji]</code>,
 so the road’s contribution to the keys (Kₑ·e) and to the values (Vₑ·e)
 can differ. The two layers coincide only when Kₑ = Vₑ, which is not the
-case for our trained weights. Our tests check this, and also that after
-tying Vₑ = Kₑ, <code>TransformerConv</code> reproduces our layer
-exactly. The code is in <code>rl/pyg_layers.py</code>, and the tests are
-in <code>tests/test_pyg_layers.py</code>.</p>
+case for our trained weights. We checked this, and also that after tying
+Vₑ = Kₑ, <code>TransformerConv</code> reproduces our layer exactly. The
+code is in <code>rl/pyg_layers.py</code>.</p>
 <h3 id="the-ablation-same-model-different-eyes">The ablation: same
 model, different eyes</h3>
 <p>The three variants have <strong>identical architectures and input

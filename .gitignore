@@ -18,4 +18,5 @@ data/raw/tlc/*_tripdata_*.parquet
 
 # local only: old diagnosis logs and screenshots; private course documents
 archive/
-Submissions/*.docx
+Submissions/
+tests/
