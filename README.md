@@ -1,6 +1,6 @@
 # Ride-Hailing-Aware Graph Reinforcement Learning for Coordinated Traffic Signal Control
 
-By [Names]. Stanford CS224W final project.
+By Louis de Germay de Cirfontaine and Olivier Fondeur. Stanford CS224W final project.
 
 Blog post: Medium draft (TODO link). Markdown source with all figures: [`blog/blog.md`](blog/blog.md); Medium-ready copy (tables and equations as images): `python blog/medium/build_medium.py` → `blog/medium/blog_medium.html`
 

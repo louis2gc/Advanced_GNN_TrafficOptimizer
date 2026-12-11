@@ -1,7 +1,6 @@
 # editors, environments, tooling
 .idea/
 .vscode/
-.claude/
 .venv/
 .DS_Store
 __pycache__/

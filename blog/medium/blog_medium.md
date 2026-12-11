@@ -12,7 +12,7 @@ That raises a simple question, and the one this project is about:
 
 We built a SUMO simulation of the Financial District from public NYC data, trained a graph neural network (GNN) controller with reinforcement learning, and ran a matched information ablation: the same model, the same training episodes, and only the inputs changed. The short answer is **yes, by about 30%, but with an important failure mode** that we describe at the end.
 
-All code, data pipelines, trained checkpoints and per-episode results are in our GitHub repository: **[REPO LINK]**. Every figure in this post is regenerated from the committed results by `python blog/scripts/make_all.py`.
+All code, data pipelines, trained checkpoints and per-episode results are in our GitHub repository: **[github.com/louis2gc/Advanced_GNN_TrafficOptimizer](https://github.com/louis2gc/Advanced_GNN_TrafficOptimizer)**. Every figure in this post is regenerated from the committed results by `python blog/scripts/make_all.py`.
 
 *A note on length: this post is longer than the usual 10-minute read. The project covers a lot of ground (public data, a traffic simulator, a graph neural network and reinforcement learning), and we preferred to explain each piece rather than skip steps. Readers in a hurry can jump to Section 5 for the results.*
 
