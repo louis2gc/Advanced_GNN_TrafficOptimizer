@@ -2,7 +2,7 @@
 
 By Louis de Germay de Cirfontaine and Olivier Fondeur. Stanford CS224W final project.
 
-Blog post: Medium draft (TODO link). Markdown source with all figures: [`blog/blog.md`](blog/blog.md); Medium-ready copy (tables and equations as images): `python blog/medium/build_medium.py` → `blog/medium/blog_medium.html`
+Blog post: [Can Uber Help Your Traffic Lights? (Medium)](https://medium.com/@degermaylouis/can-uber-help-your-traffic-lights-61c10ba95911). Markdown source with all figures: [`blog/blog.md`](blog/blog.md); Medium-ready copy (tables and equations as images): `python blog/medium/build_medium.py` → `blog/medium/blog_medium.html`
 
 **Question.** Ride-hailing platforms know where their vehicles are going before they get there. Does giving a
 graph neural network traffic-signal controller this route information improve signal control beyond what it
